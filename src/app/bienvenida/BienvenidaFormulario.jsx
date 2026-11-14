@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import EditorApodo from '@/components/EditorApodo'
+import CasillaCondiciones, { useCasillaCondiciones } from '@/components/CasillaCondiciones'
 import { validarApodo } from '@/lib/apodos'
+import { VERSION_VIGENTE } from '@/legal/versiones'
 
 const estiloTitulo = { fontFamily: 'Fraunces, serif', fontWeight: 500, fontSize: '28px', color: '#0a0a0a', letterSpacing: '-0.02em', lineHeight: 1.15, margin: 0 }
 const estiloParrafo = { fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '15px', color: 'rgba(10,10,10,0.55)', lineHeight: 1.6 }
@@ -18,9 +20,13 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
   const [apellido, setApellido] = useState(faltantes?.apellido || '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  // La aceptación de los Términos: sin tildarla, «Listo, seguir» no avanza.
+  const casilla = useCasillaCondiciones()
+  const [confirmandoBorrar, setConfirmandoBorrar] = useState(false)
 
   async function listo() {
     setError('')
+    if (!casilla.exigir()) return
 
     // Aviso rápido antes de ir al servidor; el que decide es /api/cuenta/apodo.
     const validacion = validarApodo(apodo)
@@ -40,6 +46,8 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
           ...(faltantes?.pedirNombre ? { nombre } : {}),
           ...(faltantes?.pedirApellido ? { apellido } : {}),
           marcarBienvenida: true,
+          // La versión que se mostró: el servidor la registra si es la vigente.
+          aceptaCondiciones: VERSION_VIGENTE,
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -55,6 +63,8 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
       setGuardando(false)
     }
   }
+
+  const apagado = guardando || !casilla.tildada
 
   return (
     <div className="min-h-screen px-4 pt-16 pb-24" style={{ backgroundColor: '#faf9f7', fontFamily: "'Inter', sans-serif" }}>
@@ -91,18 +101,102 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
           </div>
         )}
 
+        <CasillaCondiciones casilla={casilla} className="mt-6" />
+
         {error && (
           <div className="mt-6 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>
         )}
 
-        <button type="button" onClick={listo} disabled={guardando}
-          className={`mt-6 w-full border transition-colors ${guardando ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-wait' : 'bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#2a2a2a] cursor-pointer'}`}
+        <button type="button" onClick={listo} disabled={guardando} aria-disabled={apagado}
+          className={`mt-6 w-full border transition-colors ${
+            guardando ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-wait'
+              : !casilla.tildada ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-pointer'
+                : 'bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#2a2a2a] cursor-pointer'
+          }`}
           style={estiloBoton}>
           {guardando ? 'Guardando...' : 'Listo, seguir'}
         </button>
         <p className="m-0 mt-3 text-center text-[12px] text-[#0a0a0a]/40 font-light">
           Lo podés cambiar cuando quieras desde tu perfil.
         </p>
+
+        <p className="m-0 mt-8 text-center">
+          <button type="button" onClick={() => setConfirmandoBorrar(true)}
+            className="text-[12px] font-light text-[#0a0a0a]/45 underline underline-offset-2 hover:text-[#0a0a0a] cursor-pointer">
+            No quiero aceptar: borrar mi cuenta
+          </button>
+        </p>
+      </div>
+
+      {confirmandoBorrar && <ConfirmarBorrar onVolver={() => setConfirmandoBorrar(false)} />}
+    </div>
+  )
+}
+
+// «¿Borramos tu cuenta?». Al confirmar, el servidor la borra del todo y
+// cierra la sesión; se vuelve al inicio con una carga completa, para que no
+// quede nada de la sesión en la página.
+function ConfirmarBorrar({ onVolver }) {
+  const [borrando, setBorrando] = useState(false)
+  const [error, setError] = useState('')
+  const volverRef = useRef(null)
+
+  useEffect(() => {
+    volverRef.current?.focus()
+    function alTeclear(e) { if (e.key === 'Escape' && !borrando) onVolver() }
+    document.addEventListener('keydown', alTeclear)
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', alTeclear)
+      document.body.style.overflow = antes
+    }
+  }, [borrando, onVolver])
+
+  async function borrar() {
+    setBorrando(true)
+    setError('')
+    try {
+      const res = await fetch('/api/cuenta/rechazar-condiciones', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error || 'No pudimos borrar tu cuenta. Probá de nuevo en unos minutos.')
+        setBorrando(false)
+        return
+      }
+      window.location.assign('/')
+    } catch {
+      setError('No pudimos conectarnos. Revisá tu conexión y probá de nuevo.')
+      setBorrando(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+      onClick={(e) => { if (e.target === e.currentTarget && !borrando) onVolver() }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="bv-borrar-titulo" aria-describedby="bv-borrar-texto"
+        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+        <h2 id="bv-borrar-titulo" style={{ ...estiloTitulo, fontSize: '22px' }}>¿Borramos tu cuenta?</h2>
+        <p id="bv-borrar-texto" style={{ ...estiloParrafo, fontSize: '14px', margin: '10px 0 0' }}>
+          Vamos a borrar tu cuenta y los datos que nos dejaste. Si cambiás de idea, podés volver a registrarte cuando quieras.
+        </p>
+
+        {error && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>
+        )}
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button type="button" onClick={borrar} disabled={borrando}
+            className={`w-full border transition-colors ${borrando ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-wait' : 'bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#2a2a2a] cursor-pointer'}`}
+            style={estiloBoton}>
+            {borrando ? 'Borrando...' : 'Sí, borrar mi cuenta'}
+          </button>
+          <button type="button" ref={volverRef} onClick={onVolver} disabled={borrando}
+            className="w-full border border-[#0a0a0a] bg-white text-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-white transition-colors cursor-pointer"
+            style={estiloBoton}>
+            Volver
+          </button>
+        </div>
       </div>
     </div>
   )

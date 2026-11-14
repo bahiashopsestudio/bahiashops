@@ -10,12 +10,20 @@
 //   · la primera elección, mientras bienvenida_vista_en es null. Lo decide
 //     la base, no el flag marcarBienvenida del navegador: con esa primera
 //     elección la bienvenida queda vista, así que no se puede repetir.
+//
+// La bienvenida también acepta acá los Términos y la Política de Privacidad
+// (migración 054): manda aceptaCondiciones con la versión que mostró. Con
+// marcarBienvenida es obligatorio: la bienvenida no se da por vista sin la
+// aceptación. Se registra antes de guardar el apodo; si después el apodo
+// falla, la aceptación queda (la persona aceptó igual). El perfil no la manda
+// y sigue como siempre.
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { validarApodo, cambioDeApodo, DIAS_ENTRE_CAMBIOS_APODO } from '@/lib/apodos';
 import { fechaLarga } from '@/lib/fechas';
+import { esLaVigente, registrarAceptacion, MENSAJE_VERSION_VIEJA, MENSAJE_FALTAN_CONDICIONES } from '@/lib/condiciones';
 
 const IMAGENES_PERMITIDAS = ['dibujo']; // 'foto' llega cuando se puedan subir
 const LARGO_MAXIMO_NOMBRE = 60;
@@ -61,6 +69,16 @@ export async function POST(request) {
   const apellido = texto(body?.apellido);
   if (nombre.length > LARGO_MAXIMO_NOMBRE || apellido.length > LARGO_MAXIMO_NOMBRE) {
     return NextResponse.json({ error: `El nombre y el apellido pueden tener hasta ${LARGO_MAXIMO_NOMBRE} caracteres.` }, { status: 400 });
+  }
+
+  // La aceptación de la bienvenida: la versión que vio tiene que ser la
+  // vigente, y sin ella la bienvenida no se da por vista.
+  const aceptaCondiciones = body?.aceptaCondiciones;
+  if (aceptaCondiciones !== undefined && !esLaVigente(aceptaCondiciones)) {
+    return NextResponse.json({ codigo: 'version_vieja', error: MENSAJE_VERSION_VIEJA }, { status: 409 });
+  }
+  if (body?.marcarBienvenida === true && aceptaCondiciones === undefined) {
+    return NextResponse.json({ codigo: 'faltan_condiciones', error: MENSAJE_FALTAN_CONDICIONES }, { status: 400 });
   }
 
   const admin = getServiceRoleClient();
@@ -111,6 +129,17 @@ export async function POST(request) {
   }
   if (ocupado && ocupado.length > 0) {
     return NextResponse.json({ error: APODO_OCUPADO }, { status: 409 });
+  }
+
+  // Todo lo que podía rechazar el apodo ya pasó: se registra la aceptación.
+  if (aceptaCondiciones !== undefined) {
+    const aceptacion = await registrarAceptacion(admin, user.id, 'bienvenida');
+    if (!aceptacion.ok) {
+      if (aceptacion.motivo === 'version_vieja') {
+        return NextResponse.json({ codigo: 'version_vieja', error: MENSAJE_VERSION_VIEJA }, { status: 409 });
+      }
+      return NextResponse.json({ error: 'No pudimos guardar tu aceptación. Probá de nuevo.' }, { status: 500 });
+    }
   }
 
   const campos = { nombre_usuario: apodo, imagen_perfil: imagen };

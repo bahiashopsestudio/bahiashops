@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
+import CampoClave, { LARGO_MINIMO_CONTRASENA } from '@/components/CampoClave'
 
 const MENU_CATEGORIAS = ['moda','belleza-y-bienestar','joyeria-y-accesorios','hogar-y-deco','artes-y-oficios','bebes-y-maternidad','juegos-y-juguetes','mascotas','libros','deporte','vintage']
 
@@ -37,7 +38,7 @@ export default function ActualizarContrasenaPage() {
     e.preventDefault()
     setError('')
 
-    if (password.length < 6) { setError('La contraseña debe tener al menos 6 caracteres.'); return }
+    if (password.length < LARGO_MINIMO_CONTRASENA) { setError(`La contraseña tiene que tener ${LARGO_MINIMO_CONTRASENA} caracteres o más.`); return }
     if (password !== confirmar) { setError('Las contraseñas no coinciden.'); return }
 
     setCargando(true)
@@ -90,19 +91,20 @@ export default function ActualizarContrasenaPage() {
                 <div>
                   <div className="mb-4">
                     <label className="block text-sm text-[#0a0a0a]/40 font-light mb-1.5">Nueva contraseña</label>
-                    <input
-                      type="password"
+                    <CampoClave
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl border border-[#0a0a0a]/10 text-sm text-[#0a0a0a] focus:outline-none focus:border-[#0a0a0a]/30 transition bg-white"
-                      placeholder="Mínimo 6 caracteres"
+                      aria-describedby="clave-nueva-ayuda"
                     />
+                    <p id="clave-nueva-ayuda" className="text-xs text-[#0a0a0a]/40 font-light mt-1.5">Mínimo {LARGO_MINIMO_CONTRASENA} caracteres</p>
                   </div>
 
                   <div className="mb-6">
                     <label className="block text-sm text-[#0a0a0a]/40 font-light mb-1.5">Repetir contraseña</label>
-                    <input
-                      type="password"
+                    <CampoClave
+                      autoComplete="new-password"
                       value={confirmar}
                       onChange={(e) => setConfirmar(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl border border-[#0a0a0a]/10 text-sm text-[#0a0a0a] focus:outline-none focus:border-[#0a0a0a]/30 transition bg-white"

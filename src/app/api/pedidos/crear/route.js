@@ -11,6 +11,7 @@ import { metodoPideDireccion, normalizarMetodo, metodosConfigurados } from '@/li
 import { zonasPara } from '@/lib/zonaEnvio';
 import { codigoPostalValido, normalizarCodigoPostal } from '@/lib/direcciones';
 import { normalizarTelefonoAR } from '@/lib/telefono';
+import { aceptoLaVigente, MENSAJE_FALTAN_CONDICIONES } from '@/lib/condiciones';
 import { datosContactoComprador } from '@/lib/contactoComprador';
 import { CAMPOS_COMPRA_RECIENTE, VENTANA_COMPRA_RECIENTE_MS, compraEnCursoDeLaTienda } from '@/lib/compraReciente';
 import { vendedorVendible, mensajeNoVendible, CAMPOS_VENDIBLE, MOTIVOS_NO_VENDIBLE, MENSAJE_NO_RECIBE_PEDIDOS } from '@/lib/vendedorVendible';
@@ -411,6 +412,24 @@ export async function POST(request) {
     });
     return NextResponse.json(
       { codigo: 'faltan_datos', error: 'Completá tus datos para seguir.' },
+      { status: 400 }
+    );
+  }
+
+  // Sin la aceptación de los Términos vigentes (migración 054,
+  // src/legal/versiones.js) no se crea el pedido, igual que sin teléfono. El
+  // checkout vuelve al paso 1 con la casilla. Si no se puede leer, tampoco.
+  const condiciones = await aceptoLaVigente(admin, user.id);
+  if (!condiciones.ok) {
+    return NextResponse.json(
+      { error: 'No pudimos verificar tu cuenta. Probá de nuevo.' },
+      { status: 500 }
+    );
+  }
+  if (!condiciones.acepto) {
+    console.warn('Compra rechazada: la cuenta no aceptó las condiciones vigentes', user.id);
+    return NextResponse.json(
+      { codigo: 'faltan_condiciones', error: MENSAJE_FALTAN_CONDICIONES },
       { status: 400 }
     );
   }

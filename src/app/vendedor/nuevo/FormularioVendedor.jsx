@@ -7,6 +7,7 @@ import { activarCategoria, AVISO_CATEGORIA } from '@/lib/categorias'
 import BloqueHorarios, { HORARIOS_INICIALES } from './BloqueHorarios'
 import PreguntaCiudad from './PreguntaCiudad'
 import ModalContacto from '@/components/ModalContacto'
+import { useCasillaCondiciones, useCondicionesDeLaCuenta, registrarAceptacion } from '@/components/CasillaCondiciones'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
 import {
@@ -127,6 +128,26 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const [paso, setPaso] = useState(0)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
+
+  // La red de seguridad de los Términos (paso 0): si la cuenta no aceptó la
+  // versión vigente, la casilla traba las ciudades. La base tampoco deja
+  // crear la tienda sin la aceptación (migración 055, código BS412).
+  const [condiciones, setCondiciones] = useCondicionesDeLaCuenta(supabase, userId)
+  const casilla = useCasillaCondiciones()
+  const [errorCondiciones, setErrorCondiciones] = useState(null)
+
+  async function aceptarSiFalta() {
+    if (condiciones !== 'falta') return true
+    if (!casilla.exigir()) return false
+    setErrorCondiciones(null)
+    const resultado = await registrarAceptacion('alta_tienda')
+    if (!resultado.ok) {
+      setErrorCondiciones(resultado.error)
+      return false
+    }
+    setCondiciones('ok')
+    return true
+  }
   // La tienda se guardó pero su categoría no se pudo abrir, o su ubicación no
   // se pudo guardar. No es motivo para deshacer nada: se avisa y se sigue.
   const [avisosAlta, setAvisosAlta] = useState([])
@@ -228,6 +249,19 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       .select('id')
       .single()
 
+    // La base no deja crear la tienda sin la aceptación de los Términos
+    // vigentes (055). Pasa si cambiaron con la página abierta: de vuelta a la
+    // pregunta del principio, con la casilla. Lo cargado no se pierde.
+    if (errorInsert?.code === 'BS412') {
+      setCondiciones('falta')
+      setErrorCondiciones('Para crear tu tienda, primero aceptá los Términos y condiciones y la Política de privacidad. Lo que cargaste sigue guardado: después elegí tu ciudad y seguí.')
+      setGuardando(false)
+      setError(null)
+      setPaso(0)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
     if (errorInsert) {
       if (errorInsert.code === '23505') setError('Ya tenés un emprendimiento creado con esta cuenta. Por ahora cada usuario puede tener uno solo.')
       else setError(errorInsert.message)
@@ -297,7 +331,14 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
 
   // Afuera del form de los pasos: tiene su propio formulario.
   if (paso === 0) {
-    return <PreguntaCiudad localidades={localidades} estado={estadoLocalidades} onElegir={elegirLocalidad} />
+    return (
+      <PreguntaCiudad
+        localidades={localidades}
+        estado={estadoLocalidades}
+        onElegir={elegirLocalidad}
+        condiciones={{ falta: condiciones === 'falta', casilla, antesDeSeguir: aceptarSiFalta, error: errorCondiciones }}
+      />
+    )
   }
 
   return (

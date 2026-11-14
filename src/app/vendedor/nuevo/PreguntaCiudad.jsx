@@ -7,15 +7,22 @@
 // final "Otra ciudad". Si elige una localidad, sigue el alta. Si elige otra
 // ciudad, la anota y el alta termina acá: no se crea ninguna tienda. El
 // servidor toma el mail de la sesión (/api/ciudades-pedidas).
+//
+// La red de seguridad de los Términos: si la cuenta no aceptó la versión
+// vigente, la casilla va arriba de las ciudades y los botones quedan trabados
+// (aria-disabled) hasta tildarla. condiciones: { falta, casilla,
+// antesDeSeguir, error } (lo arma FormularioVendedor). Si ya aceptó, el paso
+// queda igual que siempre.
 
 import { useState } from 'react'
+import CasillaCondiciones from '@/components/CasillaCondiciones'
 import { MAX_CIUDAD } from '@/lib/formulariosPublicos'
 import {
   inputClasses, fuenteTitulo, fuenteAyuda, ayudaClasses, btnNegro, btnNegroInactivo, btnLinea,
 } from '@/lib/estilosVendedor'
 
 // estado: 'cargando', 'ok' o 'error', de la carga de las localidades.
-export default function PreguntaCiudad({ localidades = [], estado, onElegir }) {
+export default function PreguntaCiudad({ localidades = [], estado, onElegir, condiciones = null }) {
   const [otraCiudad, setOtraCiudad] = useState(false)
   const [ciudad, setCiudad] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -46,6 +53,15 @@ export default function PreguntaCiudad({ localidades = [], estado, onElegir }) {
     }
   }
 
+  const trabado = !!condiciones?.falta && !condiciones.casilla.tildada
+  const claseTrabado = trabado ? ' opacity-40' : ''
+
+  // Con la casilla pendiente, primero se acepta (lo registra el servidor).
+  async function siAcepta(seguir) {
+    if (condiciones && !(await condiciones.antesDeSeguir())) return
+    seguir()
+  }
+
   if (anotada) {
     return (
       <p role="status" className="m-0 p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800">
@@ -68,18 +84,29 @@ export default function PreguntaCiudad({ localidades = [], estado, onElegir }) {
         </p>
       )}
 
+      {estado === 'ok' && condiciones?.falta && (
+        <div>
+          <CasillaCondiciones casilla={condiciones.casilla} />
+          {condiciones.error && (
+            <p className="m-0 mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{condiciones.error}</p>
+          )}
+        </div>
+      )}
+
       {estado === 'ok' && (
         <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5">
           {localidades.map((l) => (
-            <button key={l.id} type="button" onClick={() => onElegir(l.id)} className={`px-4 py-3 ${btnLinea}`}>
+            <button key={l.id} type="button" onClick={() => siAcepta(() => onElegir(l.id))}
+              aria-disabled={trabado || undefined} className={`px-4 py-3 ${btnLinea}${claseTrabado}`}>
               {l.nombre}
             </button>
           ))}
           <button
             type="button"
             aria-pressed={otraCiudad}
-            onClick={() => setOtraCiudad(true)}
-            className={`px-4 py-3 ${otraCiudad ? btnNegro : btnLinea}`}
+            aria-disabled={trabado || undefined}
+            onClick={() => siAcepta(() => setOtraCiudad(true))}
+            className={`px-4 py-3 ${otraCiudad ? btnNegro : btnLinea}${claseTrabado}`}
           >
             Otra ciudad
           </button>

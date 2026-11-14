@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Casilla de términos en la bienvenida</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500&family=Inter:wght@400;500;600&family=Poppins:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#faf9f7;color:#0a0a0a;font-family:Inter,system-ui,sans-serif;min-height:100vh}
+  .selector{position:sticky;top:0;z-index:5;background:#0a0a0a;color:#faf9f7;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+  .selector span{opacity:.7;margin-right:6px}
+  .selector button{font-family:Inter;font-size:13px;border:1px solid #faf9f7;background:transparent;color:#faf9f7;padding:6px 12px;border-radius:4px;cursor:pointer}
+  .selector button.activo{background:#faf9f7;color:#0a0a0a}
+  .nav{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid rgba(10,10,10,.08)}
+  .logo{font-family:Fraunces;font-size:20px}
+  .nav small{font-size:13px;opacity:.6}
+  main{padding:40px 16px 96px;display:flex;justify-content:center}
+  .tarjeta{width:100%;max-width:420px}
+  h1{font-family:Fraunces;font-weight:500;font-size:32px;letter-spacing:-.01em;margin-bottom:10px}
+  .bajada{font-family:Poppins;font-weight:300;font-size:15px;line-height:1.5;opacity:.75;margin-bottom:24px}
+  .acepto{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid rgba(10,10,10,.15);border-radius:8px;background:#fff;margin-bottom:14px;cursor:pointer;transition:border-color .15s}
+  .acepto.ok{border-color:#0a0a0a}
+  .acepto.falta{border-color:#e0442b;background:#fff7f5}
+  .caja{flex:0 0 20px;height:20px;border:1.5px solid #0a0a0a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin-top:1px;background:#fff}
+  .acepto.ok .caja{background:#0a0a0a}
+  .caja svg{display:none}
+  .acepto.ok .caja svg{display:block}
+  .acepto p{font-size:14px;line-height:1.45}
+  .acepto a{color:#0a0a0a;text-decoration:underline;text-underline-offset:2px;font-weight:500}
+  .aviso{font-size:13px;color:#c2361f;margin:-6px 0 14px 2px;display:none}
+  .aviso.ver{display:block}
+  .btn{width:100%;font-family:Inter;font-weight:500;font-size:15px;padding:14px;border-radius:4px;border:1px solid #0a0a0a;background:#0a0a0a;color:#fff;cursor:pointer;transition:all .15s}
+  .btn:hover{background:transparent;color:#0a0a0a}
+  .btn.apagado{opacity:.3;cursor:not-allowed}
+  .btn.apagado:hover{background:#0a0a0a;color:#fff}
+  .fila{display:flex;gap:10px}
+  input,select{width:100%;font-family:Inter;font-size:14px;padding:12px;border:1px solid rgba(10,10,10,.2);border-radius:4px;background:#fff;margin-bottom:10px}
+  label.et{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+  .pie{font-size:12px;line-height:1.5;opacity:.55;margin-top:10px;text-align:center}
+  .nota{max-width:420px;margin:20px auto 0;padding:0 16px}
+  .nota div{font-size:13px;line-height:1.5;background:#eef1ff;border-left:3px solid #4164fe;padding:12px 14px;border-radius:4px}
+  .pasos{display:flex;gap:6px;margin-bottom:22px}
+  .pasos i{flex:1;height:4px;border-radius:2px;background:rgba(10,10,10,.12)}
+  .pasos i.on{background:#0a0a0a}
+  .oculto{display:none}
+</style>
+</head>
+<body>
+
+<div class="selector">
+  <span>Ver:</span>
+  <button data-v="bienvenida" class="activo">1 · Bienvenida (todas las cuentas nuevas)</button>
+  <button data-v="checkout">2 · Red: al comprar</button>
+  <button data-v="tienda">3 · Red: al abrir tienda</button>
+</div>
+
+<div class="nav"><div class="logo">Bahía Shops</div><small id="ruta">/bienvenida</small></div>
+
+<div id="v-bienvenida" class="vista">
+  <div class="nota"><div><b>El único lugar donde se acepta.</b> Toda cuenta nueva pasa una vez por acá, entre por Google o por mail, venga a comprar o a vender. Lo único nuevo es la casilla arriba de «Listo, seguir»: sin tildarla no se sigue. /entrar no cambia.</div></div>
+  <main>
+    <div class="tarjeta">
+      <p style="font-size:12px;letter-spacing:.08em;color:#4164fe;font-weight:600;margin-bottom:10px">TU CUENTA ESTÁ LISTA</p>
+      <h1>¿Cómo te van a ver en Bahía Shops?</h1>
+      <p class="bajada">En reseñas y comentarios aparecés con un apodo, nunca con tu nombre real. Elegimos este para vos, podés cambiarlo:</p>
+      <div style="background:#fff;border-radius:16px;padding:24px;text-align:center;margin-bottom:24px;border:1px solid rgba(10,10,10,.08)">
+        <div style="width:88px;height:88px;border-radius:50%;background:#f3d9c6;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-family:Fraunces;font-size:38px">N</div>
+        <div style="font-family:Fraunces;font-size:26px;margin-bottom:16px">Nutria risueña</div>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <span style="font-size:13px;padding:8px 12px;border-radius:4px;background:#0a0a0a;color:#fff">🎲 Dame otro</span>
+          <span style="font-size:13px;padding:8px 12px;border-radius:4px;border:1px solid #0a0a0a">✏️ Escribir el mío</span>
+        </div>
+      </div>
+      <div class="acepto" id="a1"><div class="caja"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <p>Leí y acepto los <a href="#" onclick="event.stopPropagation();return false">Términos y condiciones</a> y la <a href="#" onclick="event.stopPropagation();return false">Política de privacidad</a> de Bahía Shops.</p></div>
+      <p class="aviso" id="v1">Para seguir, tildá la casilla.</p>
+      <button class="btn apagado" id="b1">Listo, seguir</button>
+      <p class="pie">Lo podés cambiar cuando quieras desde tu perfil.</p>
+      <p style="text-align:center;margin-top:22px"><a href="#" id="noacepto" style="font-size:13px;color:#0a0a0a;opacity:.6;text-decoration:underline;text-underline-offset:2px">No quiero aceptar: borrar mi cuenta</a></p>
+      <div id="confirmar" class="oculto" style="margin-top:14px;background:#fff;border:1px solid rgba(10,10,10,.15);border-radius:8px;padding:18px">
+        <p style="font-family:Fraunces;font-size:20px;margin-bottom:8px">¿Borramos tu cuenta?</p>
+        <p style="font-family:Poppins;font-weight:300;font-size:14px;line-height:1.5;opacity:.8;margin-bottom:16px">Vamos a borrar tu cuenta y los datos que nos dejaste. Si cambiás de idea, podés volver a registrarte cuando quieras.</p>
+        <div style="display:flex;gap:8px">
+          <button class="btn" style="font-size:14px;padding:11px" onclick="alert('Se borra la cuenta, se cierra la sesión y vuelve al inicio.')">Sí, borrar mi cuenta</button>
+          <button class="btn" id="volver" style="font-size:14px;padding:11px;background:transparent;color:#0a0a0a">Volver</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="v-checkout" class="vista oculto">
+  <div class="nota"><div><b>Solo si la cuenta no tiene la aceptación vigente</b>: cuentas de antes, alguien que cerró la bienvenida sin aceptar, o cuando cambien los términos. Si ya aceptó, «Tus datos» queda como hoy. Y el servidor no crea el pedido sin aceptación.</div></div>
+  <main>
+    <div class="tarjeta">
+      <div class="pasos"><i class="on"></i><i></i><i></i></div>
+      <h1>Tus datos</h1>
+      <p class="bajada">La tienda los usa para avisarte cuando tu pedido está listo.</p>
+      <div class="fila"><input value="Ana"><input value="Pérez"></div>
+      <input value="291 412 3456">
+      <div style="height:8px"></div>
+      <div class="acepto" id="a2"><div class="caja"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <p>Leí y acepto los <a href="#" onclick="event.stopPropagation();return false">Términos y condiciones</a> y la <a href="#" onclick="event.stopPropagation();return false">Política de privacidad</a> de Bahía Shops.</p></div>
+      <p class="aviso" id="v2">Para seguir, tildá la casilla.</p>
+      <button class="btn apagado" id="b2">Continuar</button>
+    </div>
+  </main>
+</div>
+
+<div id="v-tienda" class="vista oculto">
+  <div class="nota"><div><b>Misma regla, al abrir tienda</b>: la casilla aparece en el paso de la ciudad solo si la cuenta no tiene la aceptación vigente. Si ya aceptó en la bienvenida, este paso queda como hoy. La base no deja crear la tienda sin aceptación.</div></div>
+  <main>
+    <div class="tarjeta">
+      <div class="pasos"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+      <h1>Sumá tu emprendimiento</h1>
+      <p class="bajada">Primero, contanos dónde estás.</p>
+      <label class="et">Localidad</label>
+      <select><option>Bahía Blanca</option><option>Otra</option></select>
+      <div style="height:12px"></div>
+      <div class="acepto" id="a3"><div class="caja"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <p>Leí y acepto los <a href="#" onclick="event.stopPropagation();return false">Términos y condiciones</a> y la <a href="#" onclick="event.stopPropagation();return false">Política de privacidad</a> de Bahía Shops.</p></div>
+      <p class="aviso" id="v3">Para seguir, tildá la casilla.</p>
+      <button class="btn apagado" id="b3">Siguiente</button>
+    </div>
+  </main>
+</div>
+
+<script>
+  const rutas={bienvenida:'/bienvenida',checkout:'/checkout',tienda:'/vendedor/nuevo'};
+  document.querySelectorAll('.selector button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.selector button').forEach(x=>x.classList.remove('activo'));
+    b.classList.add('activo');
+    document.querySelectorAll('.vista').forEach(v=>v.classList.add('oculto'));
+    document.getElementById('v-'+b.dataset.v).classList.remove('oculto');
+    document.getElementById('ruta').textContent=rutas[b.dataset.v];
+  });
+  function casilla(n){
+    const box=document.getElementById('a'+n),aviso=document.getElementById('v'+n),btn=document.getElementById('b'+n);
+    let ok=false;
+    box.onclick=()=>{ok=!ok;box.classList.toggle('ok',ok);box.classList.remove('falta');aviso.classList.remove('ver');btn.classList.toggle('apagado',!ok);};
+    btn.onclick=()=>{if(!ok){box.classList.add('falta');aviso.classList.add('ver');}};
+  }
+  [1,2,3].forEach(casilla);
+  document.getElementById('noacepto').onclick=e=>{e.preventDefault();document.getElementById('confirmar').classList.remove('oculto');};
+  document.getElementById('volver').onclick=()=>document.getElementById('confirmar').classList.add('oculto');
+</script>
+</body>
+</html>

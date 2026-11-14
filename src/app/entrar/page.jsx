@@ -17,10 +17,10 @@ import { rutaInterna } from '@/lib/rutas'
 import { destinoDespuesDeEntrar } from '@/lib/destinoIngreso'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
+import CampoClave, { LARGO_MINIMO_CONTRASENA } from '@/components/CampoClave'
 
 const MENU_CATEGORIAS = ['moda','belleza-y-bienestar','joyeria-y-accesorios','hogar-y-deco','artes-y-oficios','bebes-y-maternidad','juegos-y-juguetes','mascotas','libros','deporte','vintage']
 
-const LARGO_MINIMO_CONTRASENA = 8
 
 // El párrafo de arriba depende de dónde viene la persona.
 function textoSegunNext(next) {
@@ -31,9 +31,9 @@ function textoSegunNext(next) {
     return 'Entrá con tu cuenta y te llevamos directo a tu pedido para dejar la reseña.'
   }
   if (next.startsWith('/vendedor')) {
-    return 'Entrá con tu cuenta y seguís directo con el alta de tu emprendimiento.'
+    return 'Iniciá sesión con tu cuenta de Google. Si sos vendedor, luego seguís directo con el alta de tu emprendimiento.'
   }
-  return 'Comprale a emprendimientos de tu ciudad y seguí tus pedidos en un solo lugar.'
+  return 'Comprá a emprendimientos de tu ciudad y vendé a quienes aún no te conocen.'
 }
 
 // ── Estilos del sitio ──
@@ -232,8 +232,10 @@ function EntrarContenido() {
               </Aviso>
             )}
 
-            <h1 style={estiloTitulo}>Entrá a Bahía Shops</h1>
-            <p style={{ ...estiloParrafo, margin: '10px 0 28px' }}>{textoSegunNext(next)}</p>
+            <div className="text-center mt-5 md:mt-10">
+              <h1 style={estiloTitulo}>¡Bienvenidos a Bahía Shops!</h1>
+              <p style={{ ...estiloParrafo, margin: '10px 0 28px' }}>{textoSegunNext(next)}</p>
+            </div>
 
             {mailEnviado ? (
               <div className="rounded-lg border border-[#0a0a0a]/10 bg-white p-5">
@@ -260,7 +262,7 @@ function EntrarContenido() {
                 {/* Separador */}
                 <div className="flex items-center gap-4 my-6">
                   <div className="flex-1 h-px bg-[#0a0a0a]/10" />
-                  <span className="text-xs text-[#0a0a0a]/40 font-light">o con tu mail</span>
+                  <span className="text-xs text-[#0a0a0a]/40 font-light">O entrá con tu mail</span>
                   <div className="flex-1 h-px bg-[#0a0a0a]/10" />
                 </div>
 
@@ -300,8 +302,9 @@ function EntrarContenido() {
                     </div>
                     <div className="mb-6">
                       <label className={claseEtiqueta} htmlFor="clave-nueva">Contraseña</label>
-                      <input id="clave-nueva" type="password" autoComplete="new-password" value={password}
-                        onChange={(e) => setPassword(e.target.value)} className={claseCampo} placeholder="Mínimo 8 caracteres" />
+                      <CampoClave id="clave-nueva" autoComplete="new-password" value={password}
+                        onChange={(e) => setPassword(e.target.value)} className={claseCampo} aria-describedby="clave-nueva-ayuda" />
+                      <p id="clave-nueva-ayuda" className="text-xs text-[#0a0a0a]/40 font-light mt-1.5">Mínimo {LARGO_MINIMO_CONTRASENA} caracteres</p>
                     </div>
 
                     {error && <Aviso>{error}</Aviso>}
@@ -319,7 +322,7 @@ function EntrarContenido() {
                     </div>
                     <div className="mb-2">
                       <label className={claseEtiqueta} htmlFor="clave">Contraseña</label>
-                      <input id="clave" type="password" autoComplete="current-password" value={password}
+                      <CampoClave id="clave" autoComplete="current-password" value={password}
                         onChange={(e) => setPassword(e.target.value)} className={claseCampo} />
                     </div>
                     <div className="text-right mb-6">

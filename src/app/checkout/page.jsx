@@ -17,6 +17,7 @@ import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
 import VolverAtras from '@/components/VolverAtras'
 import FormularioDireccion from '@/components/FormularioDireccion'
+import CasillaCondiciones, { useCasillaCondiciones, useCondicionesDeLaCuenta, registrarAceptacion } from '@/components/CasillaCondiciones'
 import ElegirVariante from '@/components/ElegirVariante'
 import { rutaInterna } from '@/lib/rutas'
 import { normalizarTelefonoAR, separarTelefonoAR, formatearTelefonoAR } from '@/lib/telefono'
@@ -94,6 +95,14 @@ function CheckoutContenido() {
   const [formNumero, setFormNumero] = useState('')
   const [guardandoDatos, setGuardandoDatos] = useState(false)
   const [errorDatos, setErrorDatos] = useState('')
+  // La red de seguridad de los Términos: si la cuenta no aceptó la versión
+  // vigente (por ejemplo, cerró la bienvenida sin aceptar), el paso 1 muestra
+  // la casilla y no se avanza sin tildarla. Si ya aceptó, el paso queda igual.
+  const [usuarioId, setUsuarioId] = useState(null)
+  const [condiciones, setCondiciones] = useCondicionesDeLaCuenta(supabase, usuarioId)
+  const casilla = useCasillaCondiciones()
+  const faltaAceptar = condiciones === 'falta'
+  const [aceptando, setAceptando] = useState(false)
 
   const [direcciones, setDirecciones] = useState([])
   const [direccionElegida, setDireccionElegida] = useState(null)
@@ -214,6 +223,7 @@ function CheckoutContenido() {
         router.replace(`/entrar?next=${encodeURIComponent(aca)}`)
         return
       }
+      setUsuarioId(user.id)
 
       // Los datos de la propia cuenta: la policy deja leer sólo la fila propia.
       const { data: cuenta } = await supabase
@@ -348,9 +358,31 @@ function CheckoutContenido() {
     setMostrarFormDir(false)
   }
 
+  // Antes de salir del paso 1: si falta la aceptación, la casilla tiene que
+  // estar tildada y el servidor la registra. true si se puede seguir.
+  async function aceptarSiFalta() {
+    if (!faltaAceptar) return true
+    if (!casilla.exigir()) return false
+    setAceptando(true)
+    setErrorDatos('')
+    const resultado = await registrarAceptacion('checkout')
+    setAceptando(false)
+    if (!resultado.ok) {
+      setErrorDatos(resultado.error)
+      return false
+    }
+    setCondiciones('ok')
+    return true
+  }
+
+  async function seguirConDatosDeLaCuenta() {
+    if (await aceptarSiFalta()) setPaso(PASO_ENTREGA)
+  }
+
   // Guarda los datos del formulario en la cuenta y, si salió bien, pasa a la
   // entrega. Si falla, el error queda arriba del botón y no se avanza.
   async function guardarDatos() {
+    if (!(await aceptarSiFalta())) return
     setGuardandoDatos(true)
     setErrorDatos('')
     try {
@@ -449,6 +481,17 @@ function CheckoutContenido() {
       if (data?.codigo === 'faltan_datos') {
         setErrorDatos(data.error || '')
         setEditandoDatos(true)
+        setPaso(PASO_DATOS)
+        setPagando(false)
+        return
+      }
+
+      // La cuenta no aceptó los Términos vigentes (cambió la versión con la
+      // página abierta, o la lectura del principio falló): de vuelta al
+      // primer paso, con la casilla.
+      if (data?.codigo === 'faltan_condiciones') {
+        setErrorDatos(data.error || '')
+        setCondiciones('falta')
         setPaso(PASO_DATOS)
         setPagando(false)
         return
@@ -860,6 +903,9 @@ function CheckoutContenido() {
         : 'bg-[#0a0a0a]/10 text-[#0a0a0a]/20 border-transparent cursor-not-allowed'
     }`
   }
+  // Apagado pero tocable: lo traba la casilla de los Términos, y al tocarlo
+  // la marca en rojo.
+  const claseBotonApagado = 'w-full transition-colors border bg-[#0a0a0a]/10 text-[#0a0a0a]/30 border-transparent cursor-pointer'
 
   return (
     <>
@@ -913,8 +959,18 @@ function CheckoutContenido() {
                       </button>
                     </div>
 
-                    <button type="button" onClick={() => setPaso(PASO_ENTREGA)} className={claseBotonNegro(true)} style={estiloBoton}>
-                      Seguir a la entrega
+                    {faltaAceptar && <CasillaCondiciones casilla={casilla} className="mb-4" />}
+
+                    {errorDatos && (
+                      <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                        {errorDatos}
+                      </div>
+                    )}
+
+                    <button type="button" onClick={seguirConDatosDeLaCuenta} disabled={aceptando}
+                      aria-disabled={faltaAceptar && !casilla.tildada}
+                      className={faltaAceptar && !casilla.tildada ? claseBotonApagado : claseBotonNegro(!aceptando)} style={estiloBoton}>
+                      {aceptando ? 'Guardando...' : 'Seguir a la entrega'}
                     </button>
                   </>
                 ) : (
@@ -969,15 +1025,18 @@ function CheckoutContenido() {
                       Se guardan en tu cuenta: la próxima vez ya aparecen completos.
                     </p>
 
+                    {faltaAceptar && <CasillaCondiciones casilla={casilla} className="mb-4" />}
+
                     {errorDatos && (
                       <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
                         {errorDatos}
                       </div>
                     )}
 
-                    <button type="button" disabled={!datosListos || guardandoDatos} onClick={guardarDatos}
-                      className={claseBotonNegro(datosListos && !guardandoDatos)} style={estiloBoton}>
-                      {guardandoDatos ? 'Guardando...' : 'Seguir a la entrega'}
+                    <button type="button" disabled={!datosListos || guardandoDatos || aceptando} onClick={guardarDatos}
+                      aria-disabled={faltaAceptar && !casilla.tildada}
+                      className={datosListos && faltaAceptar && !casilla.tildada ? claseBotonApagado : claseBotonNegro(datosListos && !guardandoDatos && !aceptando)} style={estiloBoton}>
+                      {guardandoDatos || aceptando ? 'Guardando...' : 'Seguir a la entrega'}
                     </button>
                   </>
                 )}
