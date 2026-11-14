@@ -29,6 +29,7 @@ import ModalContacto from '@/components/ModalContacto'
 import ModalSuscripcion from '@/components/ModalSuscripcion'
 import { FONDO_BAHIA, CELESTE_BAHIA, CELESTE_CLARO, AMARILLO_BAHIA, LADRILLO_BAHIA } from '@/lib/coloresBahia'
 import { estiloCuadrille } from '@/lib/cuadrille'
+import { OSCURECIDO_HERO } from '@/lib/oscurecido'
 
 const ALTA = '/vendedor/nuevo'
 // Sin tienda, «Sumarme con el Básico» pasa por el alta de tienda y al terminar
@@ -102,7 +103,8 @@ function BotonHero({ href, children, fondoEncima = 'transparent', contorno = AZU
 
 // La capa de oscurecido de la portada: más fuerte en el centro, donde va el
 // texto, y más suave hacia los bordes.
-const OSCURECIDO = 'radial-gradient(ellipse 70% 65% at 50% 52%, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.30) 55%, rgba(0,0,0,0.18) 100%)'
+// (Es la compartida con /servicios, de src/lib/oscurecido.js.)
+const OSCURECIDO = OSCURECIDO_HERO
 
 // El mismo botón, cuando abre algo en la página en vez de llevar a otra.
 function BotonAccion({ onClick, children }) {
@@ -360,7 +362,7 @@ export default function VenderContent({ planes, comision }) {
           {/* Abajo, poco: la tarjeta naranja de «Qué te da» arranca cerca. */}
           <section className={`${MARCO} pt-[72px] pb-8 md:pb-10`}>
             <div className={COL}>
-              <CabezaGrande etiqueta="Cómo funciona">Abrís tu tienda en tres pasos</CabezaGrande>
+              <CabezaGrande etiqueta="Cómo funciona">Abrí tu tienda en tres pasos</CabezaGrande>
               <ol className="grid grid-cols-3 gap-7 list-none p-0 m-0 max-[760px]:grid-cols-1">
                 {[
                   ['Creá tu tienda', 'Es gratis y te lleva unos minutos: nombre, logo, categoría y dónde estás.'],

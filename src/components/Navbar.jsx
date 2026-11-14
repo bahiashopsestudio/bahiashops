@@ -153,6 +153,12 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
   // El link de la sección en la que estás (o una subruta) va en negro pleno.
   const enSeccion = (ruta) => pathname === ruta || !!pathname?.startsWith(`${ruta}/`)
   const colorDe = (ruta) => (enSeccion(ruta) && showDark ? '#0a0a0a' : linkColor)
+  // El link de la sección en la que estás, sobre un hero (navbar transparente,
+  // donde todos los links son blancos), va subrayado. En la home ningún link
+  // está activo, así que no cambia.
+  const subrayadoDe = (ruta) => (enSeccion(ruta) && !showDark
+    ? { textDecoration: 'underline', textUnderlineOffset: '6px', textDecorationThickness: '1px' }
+    : {})
   const iconColorClass = showDark
     ? 'text-[#0a0a0a] hover:text-[#0a0a0a]/60'
     : 'text-white hover:text-white/70'
@@ -216,7 +222,7 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
                 href={l.href}
                 aria-current={enSeccion(l.href) ? 'page' : undefined}
                 className="text-[13px] font-light whitespace-nowrap transition-colors"
-                style={{ color: colorDe(l.href) }}
+                style={{ color: colorDe(l.href), ...subrayadoDe(l.href) }}
               >
                 {l.texto}
               </Link>
@@ -233,12 +239,7 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
               href="/vender"
               aria-current={enSeccion('/vender') ? 'page' : undefined}
               className="text-[13px] font-light whitespace-nowrap transition-colors"
-              style={{
-                color: colorDe('/vender'),
-                ...(enSeccion('/vender') && !showDark
-                  ? { textDecoration: 'underline', textUnderlineOffset: '6px', textDecorationThickness: '1px' }
-                  : {}),
-              }}
+              style={{ color: colorDe('/vender'), ...subrayadoDe('/vender') }}
             >
               Vendé en Bahía Shops
             </Link>

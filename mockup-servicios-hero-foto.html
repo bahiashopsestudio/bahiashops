@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · /servicios con foto de fondo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@300;400;500;600&family=Poppins:wght@300&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#faf9f7;--ink:#0a0a0a;--soft:rgba(10,10,10,.6);--line:rgba(10,10,10,.12);
+        --verde:#015444;--celeste:#9cc3ea;--ladrillo:#da3e25;--azul:#4164fe}
+  *{box-sizing:border-box}
+  body{margin:0;background:#ecebe7;color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:32px 20px 64px}
+  .wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+  header.intro h1{font:500 28px/1.15 Fraunces,Georgia,serif;margin:0 0 6px}
+  header.intro p{font:300 14px/1.6 Poppins,sans-serif;color:var(--soft);margin:0;max-width:820px}
+  .vista-cab h2{font:600 13px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:0 0 4px}
+  .vista-cab p{font:300 13px/1.55 Poppins,sans-serif;color:var(--soft);margin:0 0 12px;max-width:820px}
+  .controles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+  .controles span{font-size:11px;font-weight:600;color:var(--soft);margin-right:6px}
+  .controles button{font:500 12px Inter;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer}
+  .controles button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .fila{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+  .marco{background:#2a2d2c;border-radius:12px;padding:10px;flex:none}
+  .marco.celu{border-radius:38px;padding:12px}
+  .pantalla{position:relative;overflow-y:auto;overflow-x:hidden;background:var(--bg);border-radius:4px}
+  .esc .pantalla{width:1180px;max-width:calc(100vw - 60px);height:680px}
+  .celu .pantalla{width:375px;height:760px;border-radius:26px}
+
+  .nav{position:sticky;top:0;z-index:20;height:80px;margin-bottom:-80px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;color:#fff}
+  .celu .nav{height:64px;margin-bottom:-64px;padding:0 20px}
+  .nav .logo{font:500 21px Fraunces,serif}
+  .nav .links{display:flex;gap:22px;font:400 13.5px Inter;white-space:nowrap}
+  .nav .links span{opacity:.85}
+  .nav .links .activo{opacity:1;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+  .nav .hamb{display:none;width:22px;height:14px;border-top:1.5px solid #fff;border-bottom:1.5px solid #fff;position:relative}
+  .nav .hamb::after{content:"";position:absolute;left:0;right:0;top:5px;border-top:1.5px solid #fff}
+  .celu .nav .links{display:none} .celu .nav .hamb{display:block}
+
+  .hero{position:relative;height:100%;overflow:hidden;background:#1d2420}
+  .foto{position:absolute;inset:0;
+    background:radial-gradient(55% 60% at 30% 40%,#8a6f55 0%,transparent 60%),radial-gradient(45% 55% at 75% 70%,#5d7366 0%,transparent 65%),linear-gradient(135deg,#6e5644,#2f3b35 55%,#73848c)}
+  .oscuro{position:absolute;inset:0;background:radial-gradient(ellipse 70% 65% at 50% 52%,rgba(0,0,0,.45) 0%,rgba(0,0,0,.30) 55%,rgba(0,0,0,.18) 100%)}
+  .rotulo{position:absolute;right:14px;bottom:12px;z-index:5;font:600 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.75);border:1px dashed rgba(255,255,255,.45);border-radius:4px;padding:4px 8px}
+
+  .grilla{position:relative;z-index:10;height:100%;max-width:1040px;margin:0 auto;padding:112px 48px 56px;
+    display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+  .celu .grilla{grid-template-columns:1fr;padding:96px 20px 48px;gap:28px;align-content:center}
+
+  .pastilla{display:inline-block;font:600 11px Inter;letter-spacing:.1em;text-transform:uppercase;background:var(--azul);color:#fff;border-radius:999px;padding:6px 14px;margin-bottom:16px}
+  .h1{font:500 42px/1.12 Fraunces,Georgia,serif;letter-spacing:-.02em;color:#fff;margin:0 0 16px}
+  .celu .h1{font-size:28px}
+  .bajada{font:300 15px/1.6 Poppins,sans-serif;color:rgba(255,255,255,.9);margin:0 0 22px;max-width:42ch}
+  .celu .bajada{font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips span{font:400 13px Inter;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 12px}
+  .celu .chips span{font-size:12px;padding:4px 10px}
+  .chips .mas{font-weight:600;color:#fff;border-color:#fff}
+
+  .tarjeta{background:var(--verde);color:var(--celeste);border-radius:16px;padding:32px 28px}
+  .celu .tarjeta{padding:22px 18px}
+  .tarjeta h3{font:500 24px/1.2 Fraunces,serif;margin:0 0 6px}
+  .tarjeta p{font:300 13.5px/1.55 Poppins,sans-serif;margin:0 0 18px;color:rgba(156,195,234,.88)}
+  .campo{margin-bottom:12px}
+  .campo label{display:block;font:500 12px Inter;margin-bottom:6px}
+  .campo div{height:42px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(156,195,234,.4)}
+  .boton{display:inline-block;background:var(--celeste);color:var(--verde);font:500 14px Inter;border-radius:4px;padding:12px 22px;margin-top:4px}
+  .chica{font:300 11.5px/1.5 Poppins,sans-serif;color:rgba(156,195,234,.7);margin-top:14px}
+
+  .debajo{display:none;padding:28px 10px 40px}
+  .celu.abajo .debajo{display:block}
+  .celu.abajo .hero .tarjeta{display:none}
+  .celu.abajo .hero{height:100%}
+
+  .notas{flex:1 1 280px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+  .notas b{font-size:13px}
+  .notas p{margin:0;font:300 13px/1.55 Poppins,sans-serif;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>/servicios con foto de fondo</h1>
+    <p>La foto ocupa todo el hero con el mismo oscurecido que el video de /vender. Los textos pasan a blanco. El título baja al tamaño del de /vender (42 px en la compu). La pastilla «Próximamente» va en azul, redondeada, y se suma el chip «Muchos más». La tarjeta verde del formulario queda igual. El fondo es un reemplazo de tu foto.</p>
+  </header>
+
+  <section>
+    <div class="vista-cab"><h2>1 · En la compu</h2><p>Texto a la izquierda y tarjeta a la derecha, las dos sobre la foto.</p></div>
+    <div class="marco esc"><div class="pantalla" data-pantalla></div></div>
+  </section>
+
+  <section>
+    <div class="vista-cab"><h2>2 · En el celular (375 px)</h2><p>Elegí dónde va la tarjeta del formulario.</p></div>
+    <div class="controles" role="group" aria-label="Tarjeta en el celular">
+      <span>Tarjeta en el celular</span>
+      <button type="button" data-v="abajo" aria-pressed="true">Debajo de la foto (recomendado)</button>
+      <button type="button" data-v="encima" aria-pressed="false">Sobre la foto</button>
+    </div>
+    <div class="fila" style="margin-top:12px">
+      <div class="marco celu abajo" id="celu"><div class="pantalla" data-pantalla></div></div>
+      <div class="notas">
+        <b>Lo que cambia</b>
+        <p><b>Foto:</b> de fondo en todo el hero, con el oscurecido de /vender (más fuerte al centro, 45 %, más suave en los bordes, 18 %).</p>
+        <p><b>Título «Servicios»:</b> Fraunces 500, 28 / 42 px, como el de /vender, en blanco.</p>
+        <p><b>Pastilla «Próximamente»:</b> redondeada del todo, en el azul de la marca <code>#4164fe</code> (el del cierre de /vender), con texto blanco.</p>
+        <p><b>Bajada y chips:</b> en blanco. Los chips con borde blanco al 35 %. «Muchos más» va al final, con borde y texto blancos plenos y un poco más negrita, para que se lea como cierre de la lista.</p>
+        <p><b>Navbar:</b> transparente sobre la foto, con «Servicios» subrayado, como /vender.</p>
+        <b>Para decidir: la tarjeta en el celular</b>
+        <p><b>Debajo de la foto:</b> la foto con el texto ocupa la pantalla, y al bajar aparece la tarjeta sobre el fondo crema. Es lo más prolijo y no rompe el navbar.</p>
+        <p><b>Sobre la foto:</b> todo junto no entra en una pantalla; el hero se estira más que la pantalla y el navbar se vuelve blanco antes de terminar la foto.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<template id="pagina">
+  <nav class="nav"><span class="logo">Bahía Shops</span>
+    <div class="links"><span>Categorías</span><span>Comprá con tus valores</span><span>Descubrí tesoros</span><span>Mapa</span><span class="activo">Servicios</span></div>
+    <span class="hamb" aria-hidden="true"></span></nav>
+  <section class="hero">
+    <div class="foto" aria-hidden="true"></div>
+    <div class="oscuro" aria-hidden="true"></div>
+    <span class="rotulo">Acá va tu foto</span>
+    <div class="grilla">
+      <div>
+        <span class="pastilla">Próximamente</span>
+        <h1 class="h1">Servicios</h1>
+        <p class="bajada">Lo estamos desarrollando: muy pronto vas a encontrar acá oficios, profesionales y personas que ofrecen sus servicios en Bahía.</p>
+        <div class="chips"><span>Gasistas</span><span>Electricistas</span><span>Masajes</span><span>Manicura</span><span>Fotografía</span><span>Clases</span><span class="mas">Muchos más</span></div>
+      </div>
+      <div class="tarjeta" data-tarjeta>
+        <h3>¿Te interesaría sumarte?</h3>
+        <p>Dejanos tu email y qué hacés. Te avisamos apenas abramos.</p>
+        <div class="campo"><label>Tu email</label><div></div></div>
+        <div class="campo"><label>¿Qué servicio ofrecés?</label><div></div></div>
+        <span class="boton">Anotarme</span>
+        <div class="chica">Usamos tu email solo para avisarte cuando abramos Servicios.</div>
+      </div>
+    </div>
+  </section>
+  <div class="debajo"></div>
+</template>
+
+<script>
+  const tpl = document.getElementById('pagina');
+  document.querySelectorAll('[data-pantalla]').forEach(p => p.appendChild(tpl.content.cloneNode(true)));
+  const celu = document.getElementById('celu');
+  const debajo = celu.querySelector('.debajo');
+  debajo.appendChild(celu.querySelector('[data-tarjeta]').cloneNode(true));
+  document.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    celu.classList.toggle('abajo', b.dataset.v === 'abajo');
+  }));
+</script>
+</body>
+</html>
