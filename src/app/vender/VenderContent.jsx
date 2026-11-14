@@ -24,6 +24,7 @@ import Navbar from '@/components/Navbar'
 import HeroVideo from '@/components/HeroVideo'
 import PastillaComision from '@/components/PastillaComision'
 import LineaToldo from '@/components/LineaToldo'
+import EtiquetaEnArco from '@/components/EtiquetaEnArco'
 import MenuTakeover from '@/components/MenuTakeover'
 import ModalContacto from '@/components/ModalContacto'
 import ModalSuscripcion from '@/components/ModalSuscripcion'
@@ -219,25 +220,6 @@ function CabezaGrande({ etiqueta: texto, children }) {
         {children}
       </h2>
     </div>
-  )
-}
-
-// Una etiqueta de sección escrita sobre media curva (la de «Cuánto cuesta»):
-// la letra de las etiquetas (Inter 600, 11 px, mayúsculas) sobre un arco,
-// centrada. El arco es un círculo de radio 100 con el centro abajo; el texto
-// usa solo su parte de arriba, así que la caja recorta lo que no se ve.
-function EtiquetaEnArco({ color, children }) {
-  return (
-    <svg width="200" height="32" viewBox="0 0 200 32" role="img" aria-label={children} style={{ overflow: 'visible' }}>
-      <path id="arco-etiqueta" d="M 0 110 A 100 100 0 0 1 200 110" fill="none" />
-      <text
-        aria-hidden="true"
-        style={{ fontFamily: UI, fontSize: '11px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase' }}
-        fill={color}
-      >
-        <textPath href="#arco-etiqueta" startOffset="50%" textAnchor="middle">{children}</textPath>
-      </text>
-    </svg>
   )
 }
 
