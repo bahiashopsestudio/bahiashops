@@ -1,4 +1,4 @@
-// Prueba de la migración 056 (confirmar el mail de contacto de la tienda con
+// Prueba de las migraciones 056 y 057 (confirmar el mail de contacto de la tienda con
 // un código) contra una base local (PGlite: Postgres real en WebAssembly, sin
 // instalar nada), más las reglas del código: a qué mail van los avisos
 // (mailTienda.js), los mensajes (emailContacto.js) y el mail del código
@@ -33,7 +33,7 @@ const { mailDeLaTienda, mailsDeSeguridad } = await import("../src/lib/mailTienda
 const { normalizarEmail, emailValido, mensajeDeCodigo } = await import("../src/lib/emailContacto.js")
 const { armarMailCodigo } = await import("../src/lib/mailsCodigo.js")
 const R = (f) => readFileSync(new URL(`../sql/migrations/${f}`, import.meta.url), "utf8")
-const MIG = R("056_confirmar_email_contacto.sql"), M016 = R("016_eliminar_cuenta.sql")
+const MIG = R("056_confirmar_email_contacto.sql") + "\n" + R("057_tope_global_codigos_20.sql"), M016 = R("016_eliminar_cuenta.sql")
 const i = M016.indexOf("create or replace function privado.rechazar_cuenta_cerrada()")
 const RECH = M016.slice(i, M016.indexOf("$$;", M016.indexOf("as $$", i)) + 3)
 let fallas = 0
@@ -86,6 +86,11 @@ ok((await pedir(A, "quinta@shop.com", "5555")).motivo === "tope_dia", "tope por 
 ok((await pedir(B, "no-es-mail", "1234")).motivo === "mail_invalido", "mail inválido")
 for (let n = 0; n < 3; n++) await q("insert into public.codigos_email_contacto (usuario_id,email,codigo_hash,sal,creado_en) values ($1,'victima@x.com','h','s', now()-interval '2 hours')", [A])
 ok((await pedir(B, "victima@x.com", "1234")).motivo === "tope_destino", "tope por destino (3 por día, sumando cuentas)")
+const relleno = 19 - Number((await q("select count(*) n from public.codigos_email_contacto where creado_en > now() - interval '1 day'"))[0].n)
+for (let n = 0; n < relleno; n++) await q("insert into public.codigos_email_contacto (usuario_id,email,codigo_hash,sal,creado_en) values ($1,'relleno' || $2 || '@x.com','h','s', now()-interval '2 hours')", [A, n])
+ok((await pedir(B, "global1@x.com", "1234")).ok, "el código 20 del día sale")
+await atras(70); ok((await pedir(B, "global2@x.com", "1234")).motivo === "tope_global", "tope total (20 por día, la 057)")
+await q("delete from public.codigos_email_contacto where email like 'relleno%' or email = 'global1@x.com'")
 
 const crear = (u, e) => como("authenticated", "insert into public.vendedores (usuario_id, nombre_negocio, email_contacto) values ($1,'T',$2) returning id, email_contacto, email_contacto_confirmado_en", u, [u, e])
 let t = await crear(A, "Tienda@Shop.com ")

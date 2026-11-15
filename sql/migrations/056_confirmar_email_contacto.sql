@@ -20,7 +20,8 @@
 --      para cuidar el plan gratis de Resend:
 --        · por cuenta: uno por minuto, 3 por hora y 5 por día;
 --        · por mail de destino (sumando todas las cuentas): 3 por día;
---        · en total: 40 por día (deja lugar para ventas y avisos).
+--        · en total: 40 por día (deja lugar para ventas y avisos). La 057
+--          lo baja a 20.
 --      Los registros de más de 7 días se borran solos al pedir un código.
 --   3. vendedores.email_contacto_confirmado_en: cuándo se confirmó el mail de
 --      contacto. Los avisos a la tienda usan email_contacto solo si esta
