@@ -1,4 +1,4 @@
-// Apodos: cómo se ven (inicial y color del avatar) y qué se permite escribir.
+// Apodos: cómo se ven (iniciales y colores del avatar) y qué se permite escribir.
 //
 // Lo usan el navegador (la bienvenida y el perfil, para avisar antes de
 // guardar) y /api/cuenta/apodo, que es la que decide.
@@ -29,32 +29,18 @@ export const ANIMALES_APODO = [
   'Tigre', 'Lobo', 'Ciervo', 'Canguro', 'Elefante',
 ]
 
-// Pasteles para el avatar. El color sale de la primera palabra del apodo (el
-// animal), así que el mismo animal tiene siempre el mismo color.
-const COLORES_PASTEL = [
-  '#f1f29f', '#d4e8f0', '#f0e0d0', '#e8d4f0', '#d0f0e0', '#f0d4d4',
-  '#fde2b8', '#cfe3ff', '#e2f0cb', '#ffd6e8', '#d7d0f5', '#c9f0ec',
-]
+// Los colores del avatar, iguales para todos: el fondo es el azul del botón
+// flotante de contacto (BotonContacto) y las letras, el celeste de la marca
+// (CELESTE_BAHIA). Los usan AvatarApodo y el mail de venta (mailsPedidos).
+export const FONDO_AVATAR = '#0071bc'
+export const LETRAS_AVATAR = '#9cc3ea'
 
-function sinTildes(texto) {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '')
-}
-
-function primeraPalabra(apodo) {
-  return String(apodo ?? '').trim().split(/\s+/)[0] || ''
-}
-
-export function inicialDeApodo(apodo) {
-  const palabra = primeraPalabra(apodo)
-  return palabra ? palabra.charAt(0).toUpperCase() : '?'
-}
-
-export function colorDeApodo(apodo) {
-  const clave = sinTildes(primeraPalabra(apodo).toLowerCase())
-  if (!clave) return '#ecebe7'
-  let hash = 0
-  for (const letra of clave) hash = (hash * 31 + letra.charCodeAt(0)) >>> 0
-  return COLORES_PASTEL[hash % COLORES_PASTEL.length]
+// Las iniciales del avatar: la primera letra de la primera palabra y la de
+// la segunda ("Nutria risueña" → "NR"). Con una sola palabra, una letra.
+export function inicialesDeApodo(apodo) {
+  const palabras = String(apodo ?? '').trim().split(/\s+/).filter(Boolean)
+  if (palabras.length === 0) return '?'
+  return palabras.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('')
 }
 
 // Letras (con tildes), números, espacios y . - _ ' — nada que sirva para

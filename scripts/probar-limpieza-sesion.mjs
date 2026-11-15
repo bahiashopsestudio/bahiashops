@@ -126,7 +126,9 @@ ok(sinClasificar.length === 0, `ninguna clave sin clasificar${sinClasificar.leng
 console.log('\n7. Dónde está conectado')
 const layout = readFileSync(join(raiz, 'app/layout.js'), 'utf8')
 ok(/<CarritoProvider>\s*<LimpiezaDeSesion \/>/.test(layout), 'LimpiezaDeSesion está en el layout raíz, adentro del CarritoProvider (en todas las pestañas)')
-const directos = archivos.filter((f) => !/api[\\/]/.test(f) && !/datosDelNavegador\.js$/.test(f)).filter((f) => /auth\.signOut\(/.test(readFileSync(f, 'utf8')))
+// cerrarSesionServidor.js es del servidor (lo usan las rutas de /api, igual
+// que las excluidas arriba): ahí no hay pestañas que avisar.
+const directos = archivos.filter((f) => !/api[\\/]/.test(f) && !/datosDelNavegador\.js$/.test(f) && !/cerrarSesionServidor\.js$/.test(f)).filter((f) => /auth\.signOut\(/.test(readFileSync(f, 'utf8')))
 ok(directos.length === 0, `en el navegador nadie llama a signOut directo: se usa cerrarSesion${directos.length ? ' (' + directos.join(', ') + ')' : ''}`)
 
 console.log(fallas === 0 ? '\nTODO OK' : `\n${fallas} FALLAS`)

@@ -22,7 +22,7 @@ export async function GET() {
 
   const { data: vendedor, error } = await admin
     .from('vendedores')
-    .select('notas_validacion, telefono_contacto, email_contacto')
+    .select('notas_validacion, telefono_contacto, email_contacto, email_contacto_confirmado_en')
     .eq('usuario_id', user.id)
     .maybeSingle();
 
@@ -39,5 +39,7 @@ export async function GET() {
     notas_validacion: vendedor.notas_validacion ?? null,
     telefono_contacto: vendedor.telefono_contacto ?? null,
     email_contacto: vendedor.email_contacto ?? null,
+    // Si ese mail está confirmado con el código (migración 056).
+    email_contacto_confirmado: !!vendedor.email_contacto_confirmado_en,
   });
 }

@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { soloVendedoresPublicados, soloProductosPublicados } from '@/lib/vendedoresPublicos'
 import Link from 'next/link'
+import BarrioProducto from '@/components/BarrioProducto'
 import { Suspense } from 'react'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
@@ -71,7 +72,7 @@ function BuscarContenido() {
         .from('productos')
         .select(`
           id, nombre, precio, precio_anterior, genero,
-          vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado),
+          vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado, barrio:barrios(nombre)),
           media:producto_media(url, es_principal, orden),
           producto_sellos ( sello_id )
         `)
@@ -221,7 +222,7 @@ function BuscarContenido() {
                           </div>
                           <div className="mt-2.5 px-0.5">
                             <p className="text-sm font-medium text-[#0a0a0a] group-hover:text-[#0a0a0a]/50 transition truncate">{prod.nombre}</p>
-                            <p className="text-xs text-[#0a0a0a]/30 font-light mt-0.5">{prod.vendedor?.nombre_negocio}</p>
+                            <BarrioProducto barrio={prod.vendedor?.barrio?.nombre} />
                             <div className="flex items-center gap-2 mt-1">
                               {enOferta && (
                                 <span className="text-xs text-[#0a0a0a]/30 line-through font-light">${Number(prod.precio_anterior).toLocaleString('es-AR')}</span>

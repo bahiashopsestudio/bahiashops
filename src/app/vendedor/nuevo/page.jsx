@@ -71,7 +71,10 @@ export default function NuevoVendedorPage() {
 
         <div className="pt-20 pb-24 px-4 md:px-8">
           <div className="max-w-xl mx-auto">
-            <VolverAtras href="/vender" texto="Volver" />
+            {/* Separado del navbar: 20 px en celu, 40 px en compu. */}
+            <div className="mt-5 md:mt-10">
+              <VolverAtras href="/vender" texto="Volver" />
+            </div>
 
             {!verificando && (
               <>

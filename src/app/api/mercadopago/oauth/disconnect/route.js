@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { cancelarPendientesPorCuentaMp } from '@/lib/mercadopago/cuenta';
 import { enviarMailCuentaMp } from '@/lib/mailsCuentaMp';
+import { mailsDeSeguridadDeTienda } from '@/lib/mailTienda';
 
 export async function POST() {
   // 1. ¿Hay sesión?
@@ -115,11 +116,12 @@ export async function POST() {
     );
   }
 
-  // El mail al vendedor, a la dirección de su cuenta (solo si había una cuenta
-  // conectada): lo protege si alguien más desconectó con su sesión.
+  // El mail al vendedor, a la dirección de su cuenta y a la de contacto de la
+  // tienda (solo si había una cuenta conectada): lo protege si alguien más
+  // desconectó con su sesión.
   if ((borradas?.length ?? 0) > 0) {
     await enviarMailCuentaMp({
-      para: user.email,
+      para: await mailsDeSeguridadDeTienda(admin, vendedor.id, user.email),
       tipo: 'desconexion',
       tienda: vendedor.nombre_negocio,
       anterior: cuentaAnterior,

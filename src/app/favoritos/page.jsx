@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { soloProductosPublicados } from '@/lib/vendedoresPublicos'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import BarrioProducto from '@/components/BarrioProducto'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
 import VolverAtras from '@/components/VolverAtras'
@@ -80,7 +81,7 @@ export default function FavoritosPage() {
           .from('productos')
           .select(`
             id, nombre, precio, precio_anterior,
-            vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado),
+            vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado, barrio:barrios(nombre)),
             media:producto_media(url, es_principal, orden)
           `)
           .in('id', ids)
@@ -191,9 +192,7 @@ export default function FavoritosPage() {
                             <p className="text-sm font-medium text-[#0a0a0a] group-hover:text-[#0a0a0a]/50 transition truncate">
                               {prod.nombre}
                             </p>
-                            <p className="text-xs text-[#0a0a0a]/30 font-light mt-0.5">
-                              {prod.vendedor?.nombre_negocio}
-                            </p>
+                            <BarrioProducto barrio={prod.vendedor?.barrio?.nombre} />
                             <div className="flex items-center gap-2 mt-1">
                               {enOferta && (
                                 <span className="text-xs text-[#0a0a0a]/30 line-through font-light">

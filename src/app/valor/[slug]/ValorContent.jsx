@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import BarrioProducto from '@/components/BarrioProducto'
 import { createClient } from '@/lib/supabase/client'
 import { soloProductosPublicados } from '@/lib/vendedoresPublicos'
 import Navbar from '@/components/Navbar'
@@ -60,7 +61,7 @@ export default function ValorPage() {
           .select(`
             id, nombre, precio, precio_anterior,
             producto_media ( url, es_principal, orden ),
-            vendedores!inner ( nombre_negocio, estado_validacion, bloqueado ),
+            vendedores!inner ( nombre_negocio, estado_validacion, bloqueado, barrio:barrios ( nombre ) ),
             producto_sellos!inner ( sello_id )
           `)
           .eq('estado', 'activo')
@@ -162,9 +163,7 @@ export default function ValorPage() {
                           <p className="text-sm font-medium text-[#0a0a0a] group-hover:text-[#0a0a0a]/50 transition truncate">
                             {p.nombre}
                           </p>
-                          <p className="text-xs text-[#0a0a0a]/30 font-light mt-0.5">
-                            {p.vendedores?.nombre_negocio || ''}
-                          </p>
+                          <BarrioProducto barrio={p.vendedores?.barrio?.nombre} />
                           <div className="flex items-center gap-2 mt-1">
                             {enOferta && (
                               <span className="text-xs text-[#0a0a0a]/30 line-through font-light">

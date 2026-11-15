@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
 import { limpiarStorageTienda } from '@/lib/storageTienda';
 import { cancelarSuscripcionesVivas } from '@/lib/suscripcionesServidor';
+import { leerMailDeLaTienda } from '@/lib/mailTienda';
 import {
   mailAprobado,
   mailNecesitaCambios,
@@ -43,17 +44,9 @@ async function avisarAlVendedor({ vendedor, estado, bloqueo, admin, baseUrl }) {
   if (!mail) return { enviado: false, motivo: 'sin_aviso' };
 
   try {
-    // El mail de contacto público es opcional: si no hay, va al de la cuenta.
-    let destino = vendedor.email_contacto;
-    if (!destino) {
-      const { data: cuenta, error: errorCuenta } = await admin
-        .from('usuarios')
-        .select('email')
-        .eq('id', vendedor.usuario_id)
-        .maybeSingle();
-      if (errorCuenta) console.error('[admin-vendedores/usuarios]', errorCuenta.message);
-      destino = cuenta?.email || null;
-    }
+    // Al mail de contacto de la tienda si lo cargó; si no, al de la cuenta
+    // (lib/mailTienda.js, la misma regla que todos los avisos a la tienda).
+    const destino = await leerMailDeLaTienda(admin, vendedor.id);
 
     if (!destino) {
       console.error('Sin dirección para avisar al vendedor', vendedor.id);

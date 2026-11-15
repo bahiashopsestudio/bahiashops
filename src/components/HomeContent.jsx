@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar'
 import BotonFavorito from '@/components/BotonFavorito'
 import MenuTakeover from '@/components/MenuTakeover'
 import ProductosDestacados from '@/components/ProductosDestacados'
+import BarrioProducto from '@/components/BarrioProducto'
 import MapaDestacado from '@/components/MapaDestacado'
 import BarraScrollCustom from '@/components/BarraScrollCustom'
 import SomosBahia from '@/components/SomosBahia'
@@ -329,11 +330,7 @@ export default function HomeContent({ categorias, recientes, elegidos, vendedore
                             >
                               {prod.nombre}
                             </p>
-                            <p
-                              style={{ fontFamily: "'Inter', sans-serif", fontWeight: 300, fontSize: '12px', color: '#aaa', marginTop: '2px' }}
-                            >
-                              {prod.barrioNombre || ''}
-                            </p>
+                            <BarrioProducto barrio={prod.barrioNombre} />
                             <p
                               style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, fontSize: '14px', color: '#0a0a0a', marginTop: '4px' }}
                             >
@@ -520,11 +517,7 @@ function RecienLlegados({ productos }) {
                     >
                       {prod.nombre}
                     </p>
-                    <p
-                      style={{ fontFamily: "'Inter', sans-serif", fontWeight: 300, fontSize: '12px', color: '#aaa', marginTop: '2px' }}
-                    >
-                      {prod.vendedor?.nombre_negocio}
-                    </p>
+                    <BarrioProducto barrio={prod.barrioNombre} />
                     <p
                       style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, fontSize: '14px', color: '#0a0a0a', marginTop: '4px' }}
                     >

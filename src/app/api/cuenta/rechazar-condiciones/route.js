@@ -15,7 +15,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { evaluarCuenta, eliminarCuenta } from '@/lib/eliminarCuenta';
-import { cerrarSesionSinTrabar } from '@/lib/cerrarSesion';
+import { cerrarSesionSinTrabar } from '@/lib/cerrarSesionServidor';
 
 const CUENTA_EN_USO = 'Tu cuenta ya está en uso. Para borrarla, usá «Eliminar mi cuenta» desde tu perfil.';
 const ERROR = 'No pudimos borrar tu cuenta. Probá de nuevo en unos minutos.';

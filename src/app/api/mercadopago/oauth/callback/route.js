@@ -10,6 +10,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { MP_CLIENT_ID, MP_CLIENT_SECRET, MP_REDIRECT_URI } from '@/lib/mercadopago/config';
 import { leerCuentaDeMp, cancelarPendientesPorCuentaMp } from '@/lib/mercadopago/cuenta';
 import { enviarMailCuentaMp } from '@/lib/mailsCuentaMp';
+import { mailsDeSeguridadDeTienda } from '@/lib/mailTienda';
 import { COOKIE_ESTADO_MP, estadoMpValido } from '@/lib/mercadopago/estado';
 
 const PERFIL = '/vendedor/perfil';
@@ -225,10 +226,11 @@ export async function GET(request) {
     cancelados = resultado.cancelados;
   }
 
-  // El mail al vendedor, a la dirección de su cuenta: lo protege si alguien más
-  // conectó una cuenta con su sesión.
+  // El mail al vendedor, a la dirección de su cuenta y a la de contacto de la
+  // tienda (lib/mailTienda.js): lo protege si alguien más conectó una cuenta
+  // con su sesión.
   await enviarMailCuentaMp({
-    para: user.email,
+    para: await mailsDeSeguridadDeTienda(admin, vendedor.id, user.email),
     tipo: !previa ? 'primera' : cambioDeCuenta ? 'cambio' : 'misma',
     tienda: vendedor.nombre_negocio,
     cuenta: { id: mpUserId, nickname },

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { vendedorPublicado } from '@/lib/vendedoresPublicos'
+import BotonFavorito from '@/components/BotonFavorito'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
 
@@ -37,6 +38,7 @@ function PinIcon() {
 function TarjetaProducto({ producto, barrioNombre }) {
   const foto = getFoto(producto.media)
   return (
+    <div className="relative">
     <Link
       href={`/producto/${producto.id}`}
       className="block group"
@@ -72,6 +74,13 @@ function TarjetaProducto({ producto, barrioNombre }) {
         ${Number(producto.precio).toLocaleString('es-AR')}
       </p>
     </Link>
+    <div className="absolute top-2 right-2">
+      <BotonFavorito
+        productoId={producto.id}
+        className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center text-gray-500"
+      />
+    </div>
+    </div>
   )
 }
 

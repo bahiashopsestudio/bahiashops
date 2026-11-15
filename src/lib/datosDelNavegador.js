@@ -28,7 +28,16 @@
 // Solo se borran las claves de la persona. Si se agrega otra, va en
 // CLAVES_DE_LA_PERSONA.
 
-export const CLAVES_DE_LA_PERSONA = ['bahiashops_carrito', 'vendedores_seguidos', 'bahiashops_link_tienda']
+//     bahiashops_alta_tienda  datos de la persona: lo completado en el alta de
+//                             la tienda, por si la página se recarga
+//                             (src/lib/altaGuardada.js).
+//     bahiashops_codigo_email  datos de la persona: a qué mail se mandó el
+//                              código para confirmarlo y cuándo vence
+//                              (BloqueEmailContacto).
+export const CLAVES_DE_LA_PERSONA = [
+  'bahiashops_carrito', 'vendedores_seguidos', 'bahiashops_link_tienda',
+  'bahiashops_alta_tienda', 'bahiashops_codigo_email',
+]
 
 const CIERRE_PROPIO = 'bahiashops_cierre_propio'
 

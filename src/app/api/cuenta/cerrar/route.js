@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { evaluarCuenta, eliminarCuenta, resumenDeEvaluacion, confirmacionValida } from '@/lib/eliminarCuenta';
 import { enviarMailCuentaEliminada } from '@/lib/mailsCuenta';
-import { cerrarSesionSinTrabar } from '@/lib/cerrarSesion';
+import { cerrarSesionSinTrabar } from '@/lib/cerrarSesionServidor';
 
 const SIN_SESION = () => NextResponse.json({ error: 'Iniciá sesión.' }, { status: 401 });
 const ERROR_INESPERADO = () => NextResponse.json({ error: 'No pudimos revisar tu cuenta. Probá de nuevo en unos minutos.' }, { status: 500 });

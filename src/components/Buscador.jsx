@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { soloProductosPublicados } from '@/lib/vendedoresPublicos'
+import BarrioProducto from '@/components/BarrioProducto'
 
 // ── Fuzzy matching: distancia de Levenshtein ──
 // Cuenta cuántos cambios (insertar, borrar, reemplazar letra)
@@ -103,7 +104,7 @@ export default function Buscador({ placeholder = '¿Qué estás buscando?', most
           .from('productos')
           .select(`
             id, nombre, precio,
-            vendedor:vendedores!inner(nombre_negocio, estado_validacion, bloqueado),
+            vendedor:vendedores!inner(nombre_negocio, estado_validacion, bloqueado, barrio:barrios(nombre)),
             media:producto_media(url, es_principal, orden)
           `)
           .eq('estado', 'activo')
@@ -251,7 +252,7 @@ export default function Buscador({ placeholder = '¿Qué estás buscando?', most
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{prod.nombre}</p>
-                  <p className="text-xs text-gray-400">{prod.vendedor?.nombre_negocio}</p>
+                  <BarrioProducto barrio={prod.vendedor?.barrio?.nombre} />
                 </div>
                 <span className="text-sm font-semibold text-gray-900 shrink-0">
                   ${Number(prod.precio).toLocaleString('es-AR')}

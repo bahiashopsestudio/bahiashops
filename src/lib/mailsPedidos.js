@@ -19,6 +19,7 @@
 //   3. El envío: las lecturas, el reclamo de "una sola vez" y Resend.
 
 import { EMAIL_NOTIFICACIONES, REMITENTE_NO_REPLY } from '@/lib/contacto'
+import { mailDeLaTienda } from '@/lib/mailTienda'
 import { SITIO_URL } from '@/lib/sitio'
 import {
   FUENTE_TITULO, FUENTE_TEXTO, FUENTE_UI, TEXTO, ACENTO, GRIS, BORDE, TABLA,
@@ -26,7 +27,7 @@ import {
   tarjeta, boton, filaMonto, enviarPorResend,
 } from '@/lib/mailBase'
 import { normalizarTelefonoAR, formatearTelefonoAR, linkWhatsApp } from '@/lib/telefono'
-import { inicialDeApodo, colorDeApodo } from '@/lib/apodos'
+import { inicialesDeApodo, FONDO_AVATAR, LETRAS_AVATAR } from '@/lib/apodos'
 import {
   metodoPideDireccion, tipoEntregaDe, zonaDe, textoCostoEnvio, seguimientoDe, direccionDeRetiro, RETIRO_POR_WHATSAPP,
 } from '@/lib/metodosEntrega'
@@ -203,11 +204,11 @@ export function armarMailVenta(datos) {
     'Te llegó este mail porque vendiste en Bahía Shops. Bahía Blanca, Argentina.',
   ]
 
-  // El avatar: un círculo de 30px con la inicial, del mismo color que
+  // El avatar: un círculo de 30px con las iniciales, con los mismos colores que
   // AvatarApodo. Donde no se respeta el radio (Outlook) queda cuadrado.
   const lineaApodo = apodo ? `<table ${TABLA} style="margin:0 0 20px;">
 <tr>
-<td width="30" height="30" align="center" valign="middle" bgcolor="${colorDeApodo(apodo)}" style="width:30px;height:30px;border-radius:50%;background-color:${colorDeApodo(apodo)};font-family:${FUENTE_TITULO};font-size:14px;font-weight:500;line-height:30px;color:#3d3d3d;">${escapar(inicialDeApodo(apodo))}</td>
+<td width="30" height="30" align="center" valign="middle" bgcolor="${FONDO_AVATAR}" style="width:30px;height:30px;border-radius:50%;background-color:${FONDO_AVATAR};font-family:${FUENTE_TITULO};font-size:12px;font-weight:500;line-height:30px;color:${LETRAS_AVATAR};">${escapar(inicialesDeApodo(apodo))}</td>
 <td valign="middle" style="padding-left:10px;font-family:${FUENTE_TEXTO};font-size:15px;font-weight:300;line-height:1.5;color:${TEXTO};">En tu panel la vas a ver como ${negrita(escapar(apodo))}.</td>
 </tr>
 </table>` : ''
@@ -675,7 +676,7 @@ export async function avisarPago({ admin, pedidoId }) {
 
     const { data: vendedor, error: errorVendedor } = await admin
       .from('vendedores')
-      .select('nombre_negocio, usuario_id, direccion_visible, direccion, barrio:barrios(nombre)')
+      .select('nombre_negocio, usuario_id, email_contacto, email_contacto_confirmado_en, direccion_visible, direccion, barrio:barrios(nombre)')
       .eq('id', pedido.vendedor_id)
       .maybeSingle()
 
@@ -684,8 +685,8 @@ export async function avisarPago({ admin, pedidoId }) {
       return { vendedor: sinDatos, comprador: sinDatos }
     }
 
-    // El mail del dueño de la tienda (no el de contacto público) y el de quien
-    // compró, más su apodo. Si la lectura falla, los dos quedan sin dirección
+    // El mail de la tienda (el de contacto si lo cargó y lo confirmó; si no, el de la cuenta:
+    // lib/mailTienda.js) y el de quien compró, más su apodo. Si la lectura falla, los dos quedan sin dirección
     // y cada envío lo deja en el log.
     const idsCuentas = [vendedor.usuario_id, pedido.comprador_id].filter(Boolean)
     const { data: cuentas, error: errorCuentas } = await admin
@@ -741,7 +742,7 @@ export async function avisarPago({ admin, pedidoId }) {
     const [resultadoVendedor, resultadoComprador] = await Promise.all([
       enviarUnaVez({
         admin, pedidoId: pedido.id, columna: 'aviso_vendedor_en', destinatario: 'vendedor',
-        para: mailDe(dueno), armar: () => armarMailVenta(datos),
+        para: mailDeLaTienda({ emailContacto: vendedor.email_contacto, confirmado: vendedor.email_contacto_confirmado_en, cuenta: dueno }), armar: () => armarMailVenta(datos),
       }),
       enviarUnaVez({
         admin, pedidoId: pedido.id, columna: 'aviso_comprador_en', destinatario: 'comprador',

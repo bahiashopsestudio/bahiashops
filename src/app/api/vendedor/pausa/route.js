@@ -19,6 +19,7 @@ import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { getValidAccessToken } from '@/lib/mercadopago/tokens';
 import { validarMensajePausa, mpNecesitaReconectar, ESTADOS_PARA_ENTREGAR } from '@/lib/pausaTienda';
 import { enviarMailPausa } from '@/lib/mailsPausa';
+import { leerMailDeLaTienda } from '@/lib/mailTienda';
 
 const NO_SE_PUDO = 'No pudimos guardar el cambio. Probá de nuevo en un momento.';
 
@@ -113,7 +114,8 @@ export async function POST(request) {
   }
 
   console.log(`Pausa: tienda ${vendedor.id} pausada.`);
-  await enviarMailPausa({ para: user.email, tienda: vendedor.nombre_negocio, mensaje: pausada.mensaje_pausa });
+  // Al mail de contacto de la tienda si lo cargó; si no, al de la cuenta.
+  await enviarMailPausa({ para: await leerMailDeLaTienda(admin, vendedor.id), tienda: vendedor.nombre_negocio, mensaje: pausada.mensaje_pausa });
 
   return NextResponse.json({ ok: true, ...estado(pausada) });
 }

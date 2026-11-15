@@ -69,13 +69,19 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
   return (
     <div className="min-h-screen px-4 pt-16 pb-24" style={{ backgroundColor: '#faf9f7', fontFamily: "'Inter', sans-serif" }}>
       <div className="max-w-md mx-auto">
-        <p className="m-0 mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4164fe]">
-          Tu cuenta está lista
-        </p>
-        <h1 style={estiloTitulo}>¿Cómo te van a ver en Bahía Shops?</h1>
-        <p style={{ ...estiloParrafo, margin: '10px 0 24px' }}>
-          En reseñas y comentarios aparecés con un apodo, nunca con tu nombre real. Elegimos este para vos, podés cambiarlo:
-        </p>
+        <div className="text-center">
+          {/* La misma pastilla azul que «Próximamente» en /servicios. */}
+          <span
+            className="inline-block whitespace-nowrap"
+            style={{ fontFamily: "'Inter', sans-serif", fontSize: '11px', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', background: '#4164fe', color: '#fff', borderRadius: '999px', padding: '6px 14px', marginBottom: '16px' }}
+          >
+            ¡Tu cuenta esta lista!
+          </span>
+          <h1 style={estiloTitulo}>¿Cómo te van a ver en Bahía Shops?</h1>
+          <p style={{ ...estiloParrafo, margin: '10px 0 24px' }}>
+            En reseñas y comentarios aparecés con un apodo, nunca con tu nombre real. Elegimos este para vos pero podés cambiarlo:
+          </p>
+        </div>
 
         <EditorApodo apodoInicial={apodoInicial} onCambiarApodo={setApodo} />
 

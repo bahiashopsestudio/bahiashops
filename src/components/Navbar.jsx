@@ -9,6 +9,15 @@ import { useCarrito } from '@/context/CarritoContext'
 import LogoAnimado from '@/components/LogoAnimado'
 import AvatarApodo from '@/components/AvatarApodo'
 import { EVENTO_APODO_CAMBIADO } from '@/lib/apodos'
+import { vendedorPublicado } from '@/lib/vendedoresPublicos'
+
+// La foto de un producto: la principal o, si no hay, la primera (como en /tesoros).
+function fotoDeProducto(media) {
+  if (!media?.length) return null
+  const principal = media.find((m) => m.es_principal)
+  if (principal) return principal.url
+  return [...media].sort((a, b) => a.orden - b.orden)[0]?.url || null
+}
 
 export const SELLOS = [
   { nombre: 'Hecho en Bahía', slug: 'hecho-en-bahia' },
@@ -33,6 +42,10 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
   const [scrolled, setScrolled] = useState(false)
   const [pasoHero, setPasoHero] = useState(false)
   const [categoriasAbiertas, setCategoriasAbiertas] = useState(false)
+  // La foto del último tesoro agregado, para la tarjeta de Tesoros del menú de
+  // Categorías. Se busca la primera vez que se abre el menú, no en cada página.
+  // undefined: todavía no se buscó; null: no hay ninguno visible.
+  const [ultimoTesoro, setUltimoTesoro] = useState(undefined)
   const [todasCategorias, setTodasCategorias] = useState([])
   const [todasCapsulas, setTodasCapsulas] = useState([])
   const [usuario, setUsuario] = useState(null)
@@ -101,6 +114,43 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
     cargarCategorias()
     cargarCapsulas()
   }, [])
+
+  useEffect(() => {
+    if (!categoriasAbiertas || ultimoTesoro !== undefined) return
+    let vigente = true
+    async function cargarUltimoTesoro() {
+      try {
+        const supabase = createClient()
+        // Los últimos activos; se queda con el primero que se puede mostrar
+        // (como /tesoros: producto activo, tienda publicada y con foto).
+        const { data, error } = await supabase
+          .from('tesoros')
+          .select(`
+            id, created_at,
+            producto:productos (
+              id, nombre, estado,
+              vendedor:vendedores ( estado_validacion, bloqueado, pausada_en, cerrada_en ),
+              media:producto_media ( url, es_principal, orden )
+            )
+          `)
+          .eq('activo', true)
+          .order('created_at', { ascending: false })
+          .limit(10)
+        if (!vigente) return
+        if (error || !data) { setUltimoTesoro(null); return }
+        const tesoro = data
+          .filter((t) => t.producto && t.producto.estado === 'activo' && vendedorPublicado(t.producto.vendedor))
+          .map((t) => ({ foto: fotoDeProducto(t.producto.media), nombre: t.producto.nombre }))
+          .find((t) => t.foto)
+        setUltimoTesoro(tesoro || null)
+      } catch {
+        // Sin foto: la tarjeta queda como siempre.
+        if (vigente) setUltimoTesoro(null)
+      }
+    }
+    cargarUltimoTesoro()
+    return () => { vigente = false }
+  }, [categoriasAbiertas, ultimoTesoro])
 
   useEffect(() => {
     const supabase = createClient()
@@ -254,27 +304,27 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
           </div>
 
           {/* Zona 4: Iconos + Menú */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
             <Link href="/favoritos" className={`${iconColorClass} transition-colors`} aria-label="Favoritos">
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <svg className="w-[22px] h-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
               </svg>
             </Link>
             <Link href="/carrito" className={`relative ${iconColorClass} transition-colors`} aria-label="Carrito">
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <svg className="w-[22px] h-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
               </svg>
               {cantidadTotal > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-[#cc152b] text-white text-[8px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-2 bg-[#cc152b] text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                   {cantidadTotal}
                 </span>
               )}
             </Link>
             <Link href={hrefCuenta} onClick={irACuenta} className={`${iconColorClass} transition-colors`} aria-label={usuario ? 'Perfil' : 'Entrar'}>
               {mostrarAvatar ? (
-                <AvatarApodo apodo={apodo} tamano={18} bloque />
+                <AvatarApodo apodo={apodo} tamano={28} bloque />
               ) : (
-                <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <svg className="w-[22px] h-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0" />
                 </svg>
               )}
@@ -437,11 +487,21 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'flex-end',
-                padding: '24px 22px',
               }}
               onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.01)' }}
               onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
             >
+              {/* La foto del último tesoro agregado ocupa el espacio de arriba. Sin
+                  tesoros (o mientras carga), la tarjeta queda solo con el texto. */}
+              {ultimoTesoro?.foto && (
+                <div style={{ position: 'relative', flex: 1, minHeight: '180px', background: '#e6dfd0' }}>
+                  <img
+                    src={ultimoTesoro.foto}
+                    alt={ultimoTesoro.nombre || ''}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </div>
+              )}
               <span
                 style={{
                   position: 'absolute',
@@ -458,6 +518,7 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
               >
                 Curado por Bahía Shops
               </span>
+              <div style={{ padding: '22px 22px 24px' }}>
               <p
                 style={{
                   fontFamily: "'Fraunces', Georgia, serif",
@@ -492,6 +553,7 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
               >
                 Descubrí Tesoros
               </span>
+              </div>
             </Link>
           </div>
         </div>
@@ -509,12 +571,12 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
             inputStyle={{ fontFamily: "'Inter', sans-serif", fontWeight: 300 }}
           />
           <Link href="/favoritos" className="p-1.5 text-[#0a0a0a]/30 hover:text-[#0a0a0a] transition shrink-0" aria-label="Favoritos">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
             </svg>
           </Link>
           <Link href="/carrito" className="relative p-1.5 text-[#0a0a0a]/30 hover:text-[#0a0a0a] transition shrink-0" aria-label="Carrito">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
             </svg>
             {cantidadTotal > 0 && (
@@ -606,7 +668,7 @@ export default function Navbar({ onToggleMenu, variant = 'transparent' }) {
           </Link>
           <Link href={hrefCuenta} onClick={irACuenta} className="flex flex-col items-center gap-0.5 text-[#0a0a0a]/40 hover:text-[#0a0a0a] transition">
             {mostrarAvatar ? (
-              <AvatarApodo apodo={apodo} tamano={20} bloque />
+              <AvatarApodo apodo={apodo} tamano={24} bloque />
             ) : (
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0" />

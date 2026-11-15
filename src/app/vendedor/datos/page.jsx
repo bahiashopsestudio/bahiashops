@@ -9,6 +9,9 @@ import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
 import VolverAtras from '@/components/VolverAtras'
 import ModalContacto from '@/components/ModalContacto'
+import BloqueEmailContacto from '@/components/BloqueEmailContacto'
+import { normalizarEmail } from '@/lib/emailContacto'
+import { CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueHorarios, { HORARIOS_INICIALES } from '../nuevo/BloqueHorarios'
 import {
   inputClasses, selectClasses, fuenteTitulo, fuenteAyuda, ayudaClasses, labelClasses,
@@ -78,6 +81,11 @@ export default function MisDatosVendedorPage() {
   // No se pudo leer el contacto guardado. Mientras tanto, guardar no lo toca:
   // los campos vacíos no pueden borrar lo que el vendedor ya tenía cargado.
   const [errorContacto, setErrorContacto] = useState(false)
+  // El mail de contacto que tiene guardado la tienda, y si está confirmado
+  // (migración 056). Un mail nuevo no lo reemplaza hasta confirmarlo.
+  const [emailGuardado, setEmailGuardado] = useState({ email: null, confirmado: false })
+  const [emailConfirmado, setEmailConfirmado] = useState(null)
+  const [avisoMail, setAvisoMail] = useState(null)
   const [horarios, setHorarios] = useState(HORARIOS_INICIALES)
   const [notasHorarios, setNotasHorarios] = useState('')
   const [tiempoDespacho, setTiempoDespacho] = useState('')
@@ -129,6 +137,7 @@ export default function MisDatosVendedorPage() {
         setWhatsapp(quitarPrefijo(privados.telefono_contacto))
         setUsarOtroEmail(Boolean(privados.email_contacto))
         setEmailContacto(privados.email_contacto || '')
+        setEmailGuardado({ email: privados.email_contacto || null, confirmado: !!privados.email_contacto_confirmado })
       } catch (err) {
         console.error('No se pudo cargar el contacto del vendedor:', err)
         setErrorContacto(true)
@@ -166,7 +175,17 @@ export default function MisDatosVendedorPage() {
     e.preventDefault()
     if (!vendedorId) return
 
-    setError(null); setGuardado(false); setGuardando(true)
+    setError(null); setGuardado(false); setAvisoMail(null); setGuardando(true)
+
+    // El mail de contacto: sin la opción, se saca; el mismo que estaba, queda;
+    // uno nuevo, solo si se confirmó con el código. Si no, se guarda todo lo
+    // demás y el mail anterior sigue (la base tampoco lo dejaría pasar).
+    const nuevoMail = normalizarEmail(emailContacto)
+    const mailAnterior = normalizarEmail(emailGuardado.email)
+    let mailAGuardar
+    if (!usarOtroEmail) mailAGuardar = null
+    else if (nuevoMail === mailAnterior || nuevoMail === emailConfirmado) mailAGuardar = nuevoMail
+    const mailSinConfirmar = usarOtroEmail && mailAGuardar === undefined
 
     // El slug no se regenera al renombrar: la tienda ya está publicada en /tienda/<slug>
     const { error: errorUpdate } = await supabase
@@ -185,7 +204,7 @@ export default function MisDatosVendedorPage() {
         // valores que ya había.
         ...(errorContacto ? {} : {
           telefono_contacto: armarTelefonoCompleto(whatsapp),
-          email_contacto: usarOtroEmail ? emailContacto : null,
+          ...(mailAGuardar === undefined ? {} : { email_contacto: mailAGuardar }),
         }),
         horarios_estructurados: horarios,
         notas_horarios: notasHorarios || null,
@@ -194,9 +213,24 @@ export default function MisDatosVendedorPage() {
       .eq('id', vendedorId)
 
     if (errorUpdate) {
-      setError(errorUpdate.message)
+      // La confirmación del mail venció (24 horas) antes de guardar.
+      if (errorUpdate.code === 'BS422') {
+        setEmailConfirmado(null)
+        setError('Para guardar ese mail, confirmalo de nuevo con el código. No se guardó ningún cambio.')
+      } else {
+        setError(errorUpdate.message)
+      }
       setGuardando(false)
       return
+    }
+
+    if (!errorContacto && mailAGuardar !== undefined && mailAGuardar !== mailAnterior) {
+      setEmailGuardado({ email: mailAGuardar, confirmado: mailAGuardar !== null })
+    }
+    if (mailSinConfirmar) {
+      setAvisoMail(emailGuardado.email
+        ? `El mail nuevo todavía no está confirmado: guardamos el resto y los avisos siguen llegando a ${emailGuardado.email}.`
+        : 'El mail nuevo todavía no está confirmado: guardamos el resto y los avisos siguen llegando al mail de tu cuenta.')
     }
 
     // Abrir la categoría si estaba cerrada (mismo criterio que el alta). Va
@@ -286,6 +320,12 @@ export default function MisDatosVendedorPage() {
             {guardado && (
               <div className="mb-6 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800">
                 ✓ Listo, guardamos tus cambios.
+              </div>
+            )}
+
+            {avisoMail && (
+              <div className="mb-6 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+                {avisoMail}
               </div>
             )}
 
@@ -430,18 +470,22 @@ export default function MisDatosVendedorPage() {
                 </div>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={usarOtroEmail}
-                  onChange={(e) => setUsarOtroEmail(e.target.checked)} className="accent-[#0a0a0a]" />
-                <span className={labelClasses}>Usar otro email (diferente al del registro) para que Bahía Shops te contacte</span>
-              </label>
-
-              {usarOtroEmail && (
-                <label className="flex flex-col gap-1.5">
-                  <span className={labelClasses}>Email de contacto *</span>
-                  <input type="email" required placeholder="tucorreo@ejemplo.com" value={emailContacto}
-                    onChange={(e) => setEmailContacto(e.target.value)} className={inputClasses} />
-                </label>
+              <BloqueEmailContacto
+                usar={usarOtroEmail}
+                onUsar={setUsarOtroEmail}
+                email={emailContacto}
+                onEmail={setEmailContacto}
+                confirmado={emailConfirmado}
+                onConfirmado={setEmailConfirmado}
+                guardado={emailGuardado}
+                clave={CLAVE_CODIGO_EMAIL}
+                clases={{ input: inputClasses, label: labelClasses }}
+              />
+              {usarOtroEmail && emailGuardado.email && !emailGuardado.confirmado
+                && normalizarEmail(emailContacto) === normalizarEmail(emailGuardado.email) && (
+                <p className="m-0 -mt-3 text-[13px] text-amber-800">
+                  Este mail todavía no está confirmado: mientras tanto, los avisos llegan al mail de tu cuenta. Tocá «Enviar código» para confirmarlo.
+                </p>
               )}
 
               {/* ═══ DISPONIBILIDAD Y DESPACHO ═══ */}

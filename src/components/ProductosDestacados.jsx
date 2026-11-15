@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useRef } from 'react'
+import BarrioProducto from '@/components/BarrioProducto'
+import BotonFavorito from '@/components/BotonFavorito'
 import Link from 'next/link'
 import { useCarrito } from '@/context/CarritoContext'
 import BarraScrollCustom from '@/components/BarraScrollCustom'
@@ -150,7 +152,7 @@ export default function ProductosDestacados({ categorias, productos }) {
         {productosFiltrados.map((p) => {
           const foto = getFoto(p.media)
           return (
-            <div key={p.id} className="shrink-0" style={{ width: '190px' }}>
+            <div key={p.id} className="shrink-0 relative" style={{ width: '190px' }}>
               <Link href={`/producto/${p.id}`} className="block group">
                 <div
                   className="overflow-hidden"
@@ -170,17 +172,19 @@ export default function ProductosDestacados({ categorias, productos }) {
                 >
                   {p.nombre}
                 </p>
-                <p
-                  style={{ fontFamily: "'Inter', sans-serif", fontWeight: 300, fontSize: '12px', color: '#aaa', marginTop: '2px' }}
-                >
-                  {p.barrioNombre || ''}
-                </p>
+                <BarrioProducto barrio={p.barrioNombre} />
                 <p
                   style={{ fontFamily: "'Inter', sans-serif", fontWeight: 500, fontSize: '14px', color: '#0a0a0a', marginTop: '4px' }}
                 >
                   ${Number(p.precio).toLocaleString('es-AR')}
                 </p>
               </Link>
+              <div className="absolute top-2 right-2">
+                <BotonFavorito
+                  productoId={p.id}
+                  className="w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center text-gray-500"
+                />
+              </div>
               {/* Con talles no se agrega desde acá: se elige en la ficha. */}
               {pideVariante(p, p.variantes) ? (
                 <Link

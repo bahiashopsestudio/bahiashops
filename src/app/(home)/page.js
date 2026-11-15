@@ -36,7 +36,7 @@ export default async function Home() {
       .from('productos')
       .select(`
         id, nombre, precio, precio_anterior, creado_en,
-        vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado),
+        vendedor:vendedores!inner(id, nombre_negocio, slug, barrio_id, estado_validacion, bloqueado),
         media:producto_media(url, es_principal, orden)
       `)
       .eq('estado', 'activo')
@@ -111,7 +111,7 @@ export default async function Home() {
   return (
     <HomeContent
       categorias={categorias || []}
-      recientes={recientes || []}
+      recientes={(recientes || []).map(conBarrio)}
       elegidos={elegidos}
       vendedoresMapa={vendedoresMapa || []}
       destacados={destacados}

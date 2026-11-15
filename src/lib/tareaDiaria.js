@@ -53,6 +53,7 @@ import {
   aplicarMontoNuevo, cancelarCaidasPorFaltaDePago, cancelarSuscripcion, revertirMonto, revisarPagoDeDiferencia, sincronizarSuscripcion,
 } from '@/lib/suscripcionesServidor'
 import { enviarMailPlan } from '@/lib/mailsPlan'
+import { mailDeLaTienda } from '@/lib/mailTienda'
 import { ESTADOS_A_LA_VISTA } from '@/lib/planes'
 
 const DIA_MS = 24 * 60 * 60 * 1000
@@ -252,7 +253,7 @@ async function tareaMercadoPago({ admin, prueba, ahoraMs, cupo }) {
     .order('token_expira_en', { ascending: true })
   if (error) fallar('mercadopago_cuentas', error)
 
-  const vendedores = await leerPorIds(admin, 'vendedores', 'id, nombre_negocio, cerrada_en, usuario_id', 'id',
+  const vendedores = await leerPorIds(admin, 'vendedores', 'id, nombre_negocio, cerrada_en, usuario_id, email_contacto, email_contacto_confirmado_en', 'id',
     (cuentas || []).map((c) => c.vendedor_id))
   const porTienda = new Map(vendedores.map((v) => [String(v.id), v]))
   const duenos = await leerPorIds(admin, 'usuarios', 'id, email, cerrada_en', 'id',
@@ -308,7 +309,8 @@ async function tareaMercadoPago({ admin, prueba, ahoraMs, cupo }) {
     if (!reclamo) { r.ya_avisadas++; continue }
 
     const dueno = porDueno.get(tienda.usuario_id)
-    const para = dueno && !dueno.cerrada_en && !/\.invalid$/i.test(dueno.email || '') ? dueno.email : null
+    // El mail de contacto de la tienda si lo confirmó; si no, el de la cuenta.
+    const para = mailDeLaTienda({ emailContacto: tienda.email_contacto, confirmado: tienda.email_contacto_confirmado_en, cuenta: dueno })
     await cupo.pausar()
     const alaTienda = await enviarMailRenovacionFallida({ para, tienda: nombre })
     if (!alaTienda.enviado && alaTienda.motivo !== 'sin_destinatario') {
@@ -494,7 +496,7 @@ async function tareaSuscripciones({ admin, prueba, ahoraMs }) {
 // El nombre de la tienda, la dirección de su cuenta, su plan y cuántos
 // productos tiene. null si la tienda está cerrada o no se encuentra.
 async function datosParaMail(admin, vendedorId) {
-  const { data: tienda, error } = await admin.from('vendedores').select('id, nombre_negocio, usuario_id, cerrada_en').eq('id', vendedorId).maybeSingle()
+  const { data: tienda, error } = await admin.from('vendedores').select('id, nombre_negocio, usuario_id, cerrada_en, email_contacto, email_contacto_confirmado_en').eq('id', vendedorId).maybeSingle()
   if (error) fallar('vendedores', error)
   if (!tienda || tienda.cerrada_en) return null
   const [dueno, plan, guardados, visibles, gratis] = await Promise.all([
@@ -505,7 +507,8 @@ async function datosParaMail(admin, vendedorId) {
     admin.from('planes').select('tope_productos').eq('clave', 'gratis').maybeSingle(),
   ])
   for (const x of [dueno, plan, guardados, visibles, gratis]) if (x.error) fallar('los datos del mail', x.error)
-  const email = dueno.data && !dueno.data.cerrada_en && !/\.invalid$/i.test(dueno.data.email || '') ? dueno.data.email : null
+  // El mail de contacto de la tienda si lo confirmó; si no, el de la cuenta.
+  const email = mailDeLaTienda({ emailContacto: tienda.email_contacto, confirmado: tienda.email_contacto_confirmado_en, cuenta: dueno.data })
   const topeGratis = Number(gratis.data?.tope_productos) || 10
   return {
     para: email,

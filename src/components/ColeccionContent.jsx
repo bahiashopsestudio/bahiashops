@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
 import BotonFavorito from '@/components/BotonFavorito'
+import BarrioProducto from '@/components/BarrioProducto'
 import { createClient } from '@/lib/supabase/client'
 
 function getImageUrl(media) {
@@ -134,9 +135,7 @@ export default function ColeccionContent({ coleccion, productos }) {
                         <p className="text-sm font-medium text-[#0a0a0a] group-hover:text-[#0a0a0a]/50 transition truncate">
                           {p.nombre}
                         </p>
-                        <p className="text-xs text-[#0a0a0a]/30 font-light mt-0.5">
-                          {p.vendedor?.nombre_negocio || ''}
-                        </p>
+                        <BarrioProducto barrio={p.vendedor?.barrio?.nombre} />
                         <div className="flex items-center gap-2 mt-1">
                           {enOferta && (
                             <span className="text-xs text-[#0a0a0a]/30 line-through font-light">

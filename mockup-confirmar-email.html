@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Confirmar el mail de contacto con código</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500&family=Inter:wght@400;500;600&family=Poppins:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#faf9f7;color:#0a0a0a;font-family:Inter,system-ui,sans-serif}
+  .selector{position:sticky;top:0;z-index:5;background:#0a0a0a;color:#faf9f7;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+  .selector span{opacity:.7;margin-right:6px}
+  .selector button{font-family:Inter;font-size:13px;border:1px solid #faf9f7;background:transparent;color:#faf9f7;padding:6px 12px;border-radius:4px;cursor:pointer}
+  .selector button.activo{background:#faf9f7;color:#0a0a0a}
+  .nota{max-width:440px;margin:20px auto 0;padding:0 16px}
+  .nota div{font-size:13px;line-height:1.5;background:#eef1ff;border-left:3px solid #4164fe;padding:12px 14px;border-radius:4px}
+  main{padding:28px 16px 96px;display:flex;justify-content:center}
+  .tarjeta{width:100%;max-width:440px}
+  .pasos{display:flex;gap:6px;margin-bottom:22px}
+  .pasos i{flex:1;height:4px;border-radius:2px;background:rgba(10,10,10,.12)}
+  .pasos i.on{background:#0a0a0a}
+  h1{font-family:Fraunces;font-weight:500;font-size:28px;margin-bottom:20px}
+  label.et{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+  input{width:100%;font-family:Inter;font-size:15px;padding:12px;border:1px solid rgba(10,10,10,.2);border-radius:4px;background:#fff}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;margin:18px 0 14px}
+  .check .caja{flex:0 0 20px;height:20px;border-radius:4px;background:#0a0a0a;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .fila{display:flex;gap:8px;align-items:stretch}
+  .btn{font-family:Inter;font-weight:500;font-size:14px;padding:12px 14px;border-radius:4px;border:1px solid #0a0a0a;background:#0a0a0a;color:#fff;cursor:pointer;white-space:nowrap}
+  .btn.borde{background:transparent;color:#0a0a0a}
+  .btn.apagado{opacity:.3;cursor:not-allowed}
+  .ancho{width:100%;font-size:15px;padding:14px}
+  .bloque{margin-top:12px;background:#fff;border:1px solid rgba(10,10,10,.12);border-radius:8px;padding:16px}
+  .bloque p{font-size:13px;line-height:1.5}
+  .codigo{width:120px;text-align:center;letter-spacing:.4em;font-size:20px;font-weight:600}
+  .gris{opacity:.6}
+  .rojo{color:#c2361f}
+  .ok{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:500;color:#1a7a4c}
+  .links{display:flex;justify-content:space-between;margin-top:12px;font-size:13px}
+  .links a{color:#0a0a0a;text-underline-offset:2px}
+  .aviso{font-size:13px;color:#c2361f;margin-top:10px}
+  .sep{height:28px}
+  .oculto{display:none}
+  .mail{max-width:440px;margin:0 auto;background:#fff;border:1px solid rgba(10,10,10,.12);border-radius:8px;padding:28px}
+  .mail .asunto{font-size:13px;opacity:.6;margin-bottom:18px}
+  .mail h2{font-family:Fraunces;font-weight:500;font-size:22px;margin-bottom:12px}
+  .mail p{font-family:Poppins;font-weight:300;font-size:14px;line-height:1.6;margin-bottom:14px}
+  .numero{font-family:Inter;font-weight:600;font-size:36px;letter-spacing:.3em;text-align:center;background:#faf9f7;border-radius:8px;padding:16px;margin:8px 0 18px}
+</style>
+</head>
+<body>
+
+<div class="selector">
+  <span>Ver:</span>
+  <button data-v="a" class="activo">1 · Escribe el mail</button>
+  <button data-v="b">2 · Código enviado</button>
+  <button data-v="c">3 · Código incorrecto</button>
+  <button data-v="d">4 · Confirmado</button>
+  <button data-v="m">5 · El mail que le llega</button>
+</div>
+
+<!-- 1 -->
+<div class="vista" id="v-a">
+  <div class="nota"><div>Tildó «Usar otro email» y escribió el mail. «Siguiente» queda apagado hasta confirmar; si lo toca, avisa qué falta.</div></div>
+  <main><div class="tarjeta">
+    <div class="pasos"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <h1>Cómo te contactamos</h1>
+    <div class="check"><div class="caja"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <span>Usar otro email (diferente al del registro) para recibir las ventas y todos los avisos de tu tienda</span></div>
+    <label class="et">Email de contacto *</label>
+    <div class="fila"><input value="ventas@mitienda.com"><button class="btn">Enviar código</button></div>
+    <div class="links"><a href="#">Usar el mail de mi cuenta</a><span></span></div>
+    <div class="sep"></div>
+    <button class="btn ancho apagado">Siguiente</button>
+    <p class="aviso">Para seguir, confirmá el mail con el código.</p>
+  </div></main>
+</div>
+
+<!-- 2 -->
+<div class="vista oculto" id="v-b">
+  <div class="nota"><div>Debajo del mail aparece el bloque para el código. En el celular se abre el teclado numérico. «Reenviar código» se habilita con cuenta regresiva.</div></div>
+  <main><div class="tarjeta">
+    <div class="pasos"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <h1>Cómo te contactamos</h1>
+    <label class="et">Email de contacto *</label>
+    <input value="ventas@mitienda.com">
+    <div class="bloque">
+      <p>Te mandamos un código a <b>ventas@mitienda.com</b>. Vence en 15 minutos.</p>
+      <div class="fila" style="margin-top:12px"><input class="codigo" inputmode="numeric" maxlength="4" placeholder="····"><button class="btn">Confirmar</button></div>
+      <div class="links"><span class="gris">Reenviar código en 0:42</span><a href="#">Usar el mail de mi cuenta</a></div>
+    </div>
+    <div class="sep"></div>
+    <button class="btn ancho apagado">Siguiente</button>
+  </div></main>
+</div>
+
+<!-- 3 -->
+<div class="vista oculto" id="v-c">
+  <div class="nota"><div>Error con los intentos que quedan. Al quinto error, el código se anula y pide uno nuevo.</div></div>
+  <main><div class="tarjeta">
+    <div class="pasos"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <h1>Cómo te contactamos</h1>
+    <label class="et">Email de contacto *</label>
+    <input value="ventas@mitienda.com">
+    <div class="bloque" style="border-color:#e0442b">
+      <p>Te mandamos un código a <b>ventas@mitienda.com</b>. Vence en 15 minutos.</p>
+      <div class="fila" style="margin-top:12px"><input class="codigo" value="4821" style="border-color:#e0442b"><button class="btn">Confirmar</button></div>
+      <p class="rojo" style="margin-top:8px">Código incorrecto. Te quedan 3 intentos.</p>
+      <div class="links"><a href="#">Reenviar código</a><a href="#">Usar el mail de mi cuenta</a></div>
+    </div>
+    <div class="sep"></div>
+    <button class="btn ancho apagado">Siguiente</button>
+  </div></main>
+</div>
+
+<!-- 4 -->
+<div class="vista oculto" id="v-d">
+  <div class="nota"><div>Confirmado: el bloque se cierra y «Siguiente» se habilita. Si cambia el mail, vuelve a quedar sin confirmar.</div></div>
+  <main><div class="tarjeta">
+    <div class="pasos"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <h1>Cómo te contactamos</h1>
+    <label class="et">Email de contacto *</label>
+    <input value="ventas@mitienda.com">
+    <div class="ok"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="9" fill="#1a7a4c"/><path d="M5 9.5l2.5 2.5L13 6.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Confirmado</div>
+    <div class="sep"></div>
+    <button class="btn ancho">Siguiente</button>
+  </div></main>
+</div>
+
+<!-- 5 -->
+<div class="vista oculto" id="v-m">
+  <div class="nota"><div>El código va en el asunto, así se ve en la notificación del celular sin abrir el mail. No muestra datos de la tienda. Con el mismo estilo que los mails de registro.</div></div>
+  <main><div class="mail">
+    <p class="asunto">Asunto: Tu código de Bahía Shops: 7305</p>
+    <h2>Confirmá este mail</h2>
+    <p>Alguien quiere usar este mail para recibir las ventas y los avisos de una tienda en Bahía Shops. Este es el código para confirmarlo:</p>
+    <div class="numero">7305</div>
+    <p>Vence en 15 minutos.</p>
+    <p class="gris" style="font-size:13px">Si no fuiste vos, ignorá este mail: no te va a llegar nada más.</p>
+  </div></main>
+</div>
+
+<script>
+  document.querySelectorAll('.selector button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.selector button').forEach(x=>x.classList.remove('activo'));
+    b.classList.add('activo');
+    document.querySelectorAll('.vista').forEach(v=>v.classList.add('oculto'));
+    document.getElementById('v-'+b.dataset.v).classList.remove('oculto');
+  });
+</script>
+</body>
+</html>

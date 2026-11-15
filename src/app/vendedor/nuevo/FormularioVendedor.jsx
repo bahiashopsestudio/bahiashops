@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { activarCategoria, AVISO_CATEGORIA } from '@/lib/categorias'
@@ -8,6 +8,9 @@ import BloqueHorarios, { HORARIOS_INICIALES } from './BloqueHorarios'
 import PreguntaCiudad from './PreguntaCiudad'
 import ModalContacto from '@/components/ModalContacto'
 import { useCasillaCondiciones, useCondicionesDeLaCuenta, registrarAceptacion } from '@/components/CasillaCondiciones'
+import BloqueEmailContacto from '@/components/BloqueEmailContacto'
+import { normalizarEmail } from '@/lib/emailContacto'
+import { leerAltaGuardada, guardarAlta, borrarAltaGuardada, CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
 import {
@@ -28,6 +31,13 @@ const TITULOS_PASOS = {
   4: 'Disponibilidad y despacho',
 }
 const ULTIMO_PASO = 4
+
+// La línea que separa las partes del formulario: la misma que separa las
+// secciones de /sobre-nosotros (1 px, casi negra). El espacio arriba y abajo
+// lo pone el gap del formulario.
+function Separador() {
+  return <div aria-hidden="true" style={{ borderTop: '1px solid rgba(10,10,10,0.85)' }} />
+}
 
 // Los estilos viven en @/lib/estilosVendedor para que el alta y "Mis datos" no se separen
 
@@ -152,6 +162,52 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   // se pudo guardar. No es motivo para deshacer nada: se avisa y se sigue.
   const [avisosAlta, setAvisosAlta] = useState([])
 
+  // El mail de contacto que quedó confirmado con el código (migración 056).
+  // Sin él, «Siguiente» del paso 1 no avanza.
+  const [emailConfirmado, setEmailConfirmado] = useState(null)
+  const [avisoMail, setAvisoMail] = useState(false)
+  const bloqueMail = useRef(null)
+  const faltaConfirmarMail = usarOtroEmail && normalizarEmail(emailContacto) !== emailConfirmado
+
+  // Lo completado se guarda en el navegador, por si la página se recarga (en
+  // el celular pasa al ir a buscar el código). Se recupera una vez, al
+  // entrar, y se borra cuando la tienda se crea. El código no se guarda.
+  const [recuperado, setRecuperado] = useState(false)
+  // Va en un efecto porque localStorage solo existe en el navegador.
+  useEffect(() => {
+    const g = leerAltaGuardada(userId)
+    if (g) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNombreNegocio(g.nombreNegocio ?? ''); setDescripcionCorta(g.descripcionCorta ?? '')
+      setDescripcionLarga(g.descripcionLarga ?? ''); setInstagram(g.instagram ?? '')
+      setPlataformaSitio(g.plataformaSitio ?? ''); setSitioWeb(g.sitioWeb ?? '')
+      setRedSecundariaTipo(g.redSecundariaTipo ?? ''); setRedSecundariaUrl(g.redSecundariaUrl ?? '')
+      setWhatsapp(g.whatsapp ?? ''); setUsarOtroEmail(!!g.usarOtroEmail); setEmailContacto(g.emailContacto ?? '')
+      setCategoriaId(g.categoriaId ?? ''); setSellosSeleccionados(Array.isArray(g.sellosSeleccionados) ? g.sellosSeleccionados : [])
+      setAlimentosCamino(g.alimentosCamino ?? null)
+      if (g.horarios) setHorarios(g.horarios)
+      setNotasHorarios(g.notasHorarios ?? ''); setTiempoDespacho(g.tiempoDespacho ?? '')
+      if (g.entrega) setEntrega(g.entrega)
+      setUbicacion(g.ubicacion ?? null); setLocalidadElegida(g.localidadElegida ?? null)
+      if (Number.isInteger(g.paso) && g.paso > 0) setPaso(g.paso)
+    }
+    setRecuperado(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
+
+  useEffect(() => {
+    if (!recuperado) return
+    guardarAlta(userId, {
+      nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
+      redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
+      sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
+      ubicacion, localidadElegida, paso,
+    })
+  }, [recuperado, userId, nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
+    redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
+    sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
+    ubicacion, localidadElegida, paso])
+
   useEffect(() => {
     async function cargarDatos() {
       // Solo las localidades activas (migración 017): las que no tienen
@@ -226,7 +282,13 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       const problema = errorEntrega(entrega, { tienePunto: tienePuntoAlta })
       if (problema) { setError(problema); return }
     }
-    if (paso < ULTIMO_PASO) { setError(null); setPaso((p) => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    // Con «Usar otro email», el mail tiene que estar confirmado con el código.
+    if (paso === 1 && faltaConfirmarMail) {
+      setAvisoMail(true)
+      bloqueMail.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (paso < ULTIMO_PASO) { setError(null); setAvisoMail(false); setPaso((p) => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
 
     setError(null); setGuardando(true)
     const slug = generarSlug(nombreNegocio)
@@ -262,11 +324,26 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       return
     }
 
+    // La base no guarda un mail de contacto sin confirmar (056): pasa si la
+    // confirmación venció (24 horas) mientras se completaba el alta.
+    if (errorInsert?.code === 'BS422') {
+      setEmailConfirmado(null)
+      setAvisoMail(true)
+      setGuardando(false)
+      setError(null)
+      setPaso(1)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
     if (errorInsert) {
       if (errorInsert.code === '23505') setError('Ya tenés un emprendimiento creado con esta cuenta. Por ahora cada usuario puede tener uno solo.')
       else setError(errorInsert.message)
       setGuardando(false); return
     }
+
+    // La tienda ya existe: lo guardado en el navegador ya no hace falta.
+    borrarAltaGuardada()
 
     // La ubicación va aparte, por el servidor: el punto exacto de quien no
     // muestra su dirección no tiene que llegar nunca a la base. Si falla, la
@@ -350,7 +427,8 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {/* Encabezado del paso */}
       <div className="mb-2">
-        <h2 className="text-lg md:text-xl m-0" style={fuenteTitulo}>
+        {/* Inter black, como los subtítulos de /vender (tituloInter). */}
+        <h2 className="text-lg md:text-xl m-0" style={{ fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 900, letterSpacing: '-0.025em', color: '#0a0a0a' }}>
           {TITULOS_PASOS[paso]}
         </h2>
         <span className="text-[11px] text-[#0a0a0a]/40" style={fuenteAyuda}>Paso {paso} de {ULTIMO_PASO}</span>
@@ -465,6 +543,8 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
           {(!esAlimentos || alimentosCamino === 'envasados') && (
           <>
 
+          <Separador />
+
           {/* ── Sellos ── */}
           <div className="flex flex-col gap-1.5 py-3">
             <span className="text-sm text-[#0a0a0a]/60 font-light">
@@ -507,6 +587,8 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
               onChange={(e) => setDescripcionLarga(e.target.value)}
               className={`${inputClasses} font-[inherit]`} />
           </label>
+
+          <Separador />
 
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-[#0a0a0a]/60 font-light">Instagram *</span>
@@ -571,19 +653,18 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
             </div>
           </label>
 
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={usarOtroEmail} onChange={(e) => setUsarOtroEmail(e.target.checked)}
-              className="accent-[#0a0a0a]" />
-            <span className="text-sm text-[#0a0a0a]/60 font-light">Usar otro email (diferente al del registro) para que Bahía Shops te contacte</span>
-          </label>
-
-          {usarOtroEmail && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-[#0a0a0a]/60 font-light">Email de contacto *</span>
-              <input type="email" required placeholder="tucorreo@ejemplo.com" value={emailContacto}
-                onChange={(e) => setEmailContacto(e.target.value)} className={inputClasses} />
-            </label>
-          )}
+          <div ref={bloqueMail}>
+            <BloqueEmailContacto
+              usar={usarOtroEmail}
+              onUsar={(v) => { setUsarOtroEmail(v); if (!v) setAvisoMail(false) }}
+              email={emailContacto}
+              onEmail={setEmailContacto}
+              confirmado={emailConfirmado}
+              onConfirmado={(e) => { setEmailConfirmado(e); setAvisoMail(false) }}
+              clave={CLAVE_CODIGO_EMAIL}
+              clases={{ input: inputClasses, label: 'text-sm text-[#0a0a0a]/60 font-light' }}
+            />
+          </div>
 
           </>
           )}
@@ -676,11 +757,18 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
           ← Anterior
         </button>
 
+        {/* En el paso 1, apagado (pero tocable) mientras falte confirmar el mail. */}
         <button type="submit" disabled={guardando}
-          className={`px-6 py-2.5 ${guardando ? btnNegroInactivo : btnNegro}`}>
+          aria-disabled={(paso === 1 && faltaConfirmarMail) || undefined}
+          className={`px-6 py-2.5 ${guardando || (paso === 1 && faltaConfirmarMail) ? `${btnNegroInactivo} !cursor-pointer` : btnNegro}`}>
           {paso < ULTIMO_PASO ? 'Siguiente →' : (guardando ? 'Guardando...' : 'Sumar mi emprendimiento')}
         </button>
       </div>
+      {paso === 1 && faltaConfirmarMail && avisoMail && (
+        <p role="alert" className="m-0 -mt-3 text-right text-[13px]" style={{ color: '#c2361f' }}>
+          Para seguir, confirmá el mail con el código.
+        </p>
+      )}
       </form>
 
       <ModalContacto

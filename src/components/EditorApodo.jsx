@@ -94,13 +94,14 @@ export default function EditorApodo({ apodoInicial = '', onCambiarApodo }) {
 
         <div className="flex gap-2 justify-center flex-wrap">
           <button type="button" onClick={dameOtro} disabled={tirando}
-            className={`inline-flex items-center gap-2 border transition-colors ${tirando ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-wait' : 'bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#2a2a2a] cursor-pointer'}`}
+            className={`inline-flex items-center gap-2 border transition-colors ${tirando ? 'bg-white text-[#0a0a0a]/40 border-[#0a0a0a]/20 cursor-wait' : 'bg-white text-[#0a0a0a] border-[#0a0a0a] hover:bg-[#0a0a0a]/5 cursor-pointer'}`}
             style={estiloBoton}>
             <IconoDado />
             {tirando ? 'Buscando...' : 'Dame otro'}
           </button>
+          {/* El destacado: queremos que cada uno escriba el suyo. Amarillo de la marca (AMARILLO_BAHIA). */}
           <button type="button" onClick={alternarEscritura}
-            className="inline-flex items-center gap-2 border border-[#0a0a0a] text-[#0a0a0a] bg-white hover:bg-[#0a0a0a]/5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 border border-[#0a0a0a] text-[#0a0a0a] bg-[#fec830] hover:bg-[#f0b800] transition-colors cursor-pointer"
             style={estiloBoton}>
             <IconoLapiz />
             {escribiendo ? 'Volver al azar' : 'Escribir el mío'}

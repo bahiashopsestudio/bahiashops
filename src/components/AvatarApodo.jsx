@@ -1,13 +1,15 @@
-// Avatar de una persona a partir de su apodo: un círculo pastel con la
-// inicial del animal. Es un marcador de lugar hasta que haya ilustraciones:
-// el color depende del animal, así que el mismo animal se ve siempre igual.
+// Avatar de una persona a partir de su apodo: un círculo azul con las
+// iniciales en celeste (la primera letra de las dos primeras palabras). Es un
+// marcador de lugar hasta que haya ilustraciones. Los colores son los mismos
+// para todos (FONDO_AVATAR y LETRAS_AVATAR, en lib/apodos.js).
 
-import { inicialDeApodo, colorDeApodo } from '@/lib/apodos'
+import { inicialesDeApodo, FONDO_AVATAR, LETRAS_AVATAR } from '@/lib/apodos'
 
 // `bloque`: se dibuja como bloque en vez de en línea. Hace falta cuando
 // reemplaza a un ícono SVG (que es un bloque): en línea, el renglón de texto
 // le agrega alto y lo corre unos píxeles.
 export default function AvatarApodo({ apodo, tamano = 40, className = '', bloque = false }) {
+  const iniciales = inicialesDeApodo(apodo)
   return (
     <span
       aria-hidden="true"
@@ -15,15 +17,17 @@ export default function AvatarApodo({ apodo, tamano = 40, className = '', bloque
       style={{
         width: `${tamano}px`,
         height: `${tamano}px`,
-        backgroundColor: colorDeApodo(apodo),
-        color: 'rgba(10,10,10,0.75)',
+        backgroundColor: FONDO_AVATAR,
+        color: LETRAS_AVATAR,
         fontFamily: 'Fraunces, serif',
         fontWeight: 500,
-        fontSize: `${Math.round(tamano * 0.46)}px`,
+        // Dos letras entran en el círculo con una letra más chica que una sola.
+        fontSize: `${Math.round(tamano * (iniciales.length > 1 ? 0.38 : 0.46))}px`,
+        letterSpacing: iniciales.length > 1 ? '-0.02em' : undefined,
         lineHeight: 1,
       }}
     >
-      {inicialDeApodo(apodo)}
+      {iniciales}
     </span>
   )
 }

@@ -10,28 +10,45 @@ export default function BotonFavorito({ productoId, className = '', onToggle }) 
   const [userId, setUserId] = useState(null)
 
   useEffect(() => {
+    let vigente = true
     async function verificar() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { setCargando(false); return }
-      setUserId(user.id)
+      // Si algo falla (la sesión o la lectura), el corazón se muestra vacío
+      // igual: nunca puede quedar escondido. Antes, un error acá lo dejaba
+      // "cargando" para siempre y desaparecía de la grilla.
+      try {
+        // getSession lee la sesión guardada en el navegador, sin ir a la red:
+        // con una grilla llena de corazones, getUser hacía una llamada por
+        // cada uno y se pisaban. Quién es de verdad lo decide la base (RLS).
+        const { data: { session } } = await supabase.auth.getSession()
+        const user = session?.user
+        if (!user) return
+        if (vigente) setUserId(user.id)
 
-      const { data } = await supabase
-        .from('favoritos')
-        .select('id')
-        .eq('usuario_id', user.id)
-        .eq('producto_id', productoId)
-        .maybeSingle()
+        const { data } = await supabase
+          .from('favoritos')
+          .select('id')
+          .eq('usuario_id', user.id)
+          .eq('producto_id', productoId)
+          .maybeSingle()
 
-      setEsFavorito(!!data)
-      setCargando(false)
+        if (vigente) setEsFavorito(!!data)
+      } catch (err) {
+        console.warn('Favorito: no se pudo leer el estado', productoId, err?.message || err)
+      } finally {
+        if (vigente) setCargando(false)
+      }
     }
     verificar()
+    return () => { vigente = false }
   }, [productoId])
 
   async function toggle(e) {
     // Evitar que el click navegue si el corazón está dentro de un Link
     e.preventDefault()
     e.stopPropagation()
+
+    // Todavía no se sabe si hay sesión: un toque ahora no hace nada.
+    if (cargando) return
 
     if (!userId) {
       // Vuelve a la misma página después de entrar.
@@ -61,9 +78,7 @@ export default function BotonFavorito({ productoId, className = '', onToggle }) 
     if (onToggle) onToggle(nuevoEstado)
   }
 
-  // Mientras carga, no muestra nada para no flashear
-  if (cargando) return null
-
+  // Mientras carga se muestra vacío: si ya era favorito, se llena al terminar.
   return (
     <button
       onClick={toggle}
