@@ -71,7 +71,11 @@
     "probar:datos-pedido": "node scripts/probar-datos-pedido.mjs",
     "probar:cuenta": "node scripts/probar-eliminar-cuenta.mjs",
     "backup": "node --env-file=.env.local scripts/backup.mjs",
-    "probar:058": "node scripts/probar-058.mjs"
+    "probar:058": "node scripts/probar-058.mjs",
+    "probar:059": "node scripts/probar-059.mjs",
+    "probar:060": "node scripts/probar-060.mjs",
+    "probar:061": "node scripts/probar-061.mjs",
+    "probar:063": "node scripts/probar-063.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

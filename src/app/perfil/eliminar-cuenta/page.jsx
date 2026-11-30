@@ -257,10 +257,10 @@ export default function EliminarCuentaPage() {
       if (res.status === 409 || res.status === 401) {
         mostrarSegunRespuesta(res.status, cuerpo)
       } else {
-        setErrorEnvio('No pudimos eliminar tu cuenta. No se borró nada: probá de nuevo en unos minutos.')
+        setErrorEnvio('No pudimos eliminar tu cuenta. No cambió nada: probá de nuevo en unos minutos.')
       }
     } catch {
-      setErrorEnvio('No pudimos conectarnos. No se borró nada: revisá tu conexión y probá de nuevo.')
+      setErrorEnvio('No pudimos conectarnos. No cambió nada: revisá tu conexión y probá de nuevo.')
     }
     setEliminando(false)
   }
@@ -291,15 +291,18 @@ export default function EliminarCuentaPage() {
               <>
                 <LineaSuperior>ELIMINAR MI CUENTA</LineaSuperior>
                 <Titulo>¿Querés eliminar tu cuenta?</Titulo>
-                <Parrafo>Vamos a borrar tus datos de Bahía Shops. No se puede deshacer.</Parrafo>
+                <Parrafo>Tu cuenta deja de existir en el sitio y no se puede volver a usar. No se puede deshacer.</Parrafo>
 
-                <Tarjeta etiqueta="QUÉ SE BORRA">
+                <Tarjeta etiqueta="QUÉ PASA CON TUS DATOS">
                   <ul style={{ margin: 0, paddingLeft: '18px', fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '15px', lineHeight: 1.8, color: NEGRO }}>
                     <li>Tu nombre, tu mail y tu teléfono</li>
                     <li>Tus direcciones</li>
                     <li>{datos.apodo ? <>Tu apodo, <strong style={negrita}>{datos.apodo}</strong></> : 'Tu apodo'}</li>
                     <li>Tus favoritos</li>
                   </ul>
+                  <p style={{ margin: '10px 0 0', fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '15px', lineHeight: 1.6, color: NEGRO }}>
+                    Dejan de verse en el sitio, pero no se borran: se conservan en privado solo como respaldo ante un reclamo o un problema, y no se usan para ningún otro fin.
+                  </p>
                 </Tarjeta>
 
                 {datos.tienda?.estado === 'pausada' && (
@@ -313,7 +316,7 @@ export default function EliminarCuentaPage() {
                 {datos.tiene_pedidos && (
                   <Tarjeta etiqueta="QUÉ PASA CON TUS COMPRAS">
                     <p style={{ margin: 0, fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '15px', lineHeight: 1.6, color: NEGRO }}>
-                      Tus pedidos quedan en el registro de ventas de cada tienda, sin tus datos: ahí vas a figurar como «Cuenta eliminada».
+                      Tus compras quedan registradas. Las tiendas ya no ven tus datos: ahí vas a figurar como «Cuenta eliminada».
                     </p>
                   </Tarjeta>
                 )}
@@ -388,7 +391,7 @@ export default function EliminarCuentaPage() {
                 <Caja fondo="#fbe9e7" color={ROJO}>
                   Hubo un problema de nuestro lado y no pudimos confirmar si tu cuenta se puede eliminar.
                 </Caja>
-                <Parrafo>No se borró nada. Probá de nuevo en unos minutos.</Parrafo>
+                <Parrafo>No cambió nada. Probá de nuevo en unos minutos.</Parrafo>
                 <BotonNegro onClick={reintentar}>Probar de nuevo</BotonNegro>
                 <LinkVolver />
               </>
@@ -399,7 +402,8 @@ export default function EliminarCuentaPage() {
               <>
                 <LineaSuperior color="#4164fe">CUENTA ELIMINADA</LineaSuperior>
                 <Titulo>Listo, eliminamos tu cuenta</Titulo>
-                <Parrafo>Borramos tus datos de Bahía Shops. Te mandamos un mail para confirmarlo.</Parrafo>
+                <Parrafo>Tu cuenta dejó de existir en el sitio y no se puede volver a usar. Te mandamos un mail para confirmarlo.</Parrafo>
+                <Parrafo>Si querés volver, podés registrarte de nuevo con el mismo mail.</Parrafo>
                 <Parrafo>Gracias por haberle comprado a los emprendimientos de Bahía.</Parrafo>
                 <div style={{ marginTop: '24px' }}>
                   <BotonNegro href="/">Ir al inicio</BotonNegro>

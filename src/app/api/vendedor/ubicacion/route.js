@@ -2,16 +2,22 @@
 // lugar que escribe esas columnas de 'vendedores': desde la migración 018 el
 // navegador no tiene permiso.
 //
-// Con "Sí" (direccionVisible) se guarda la dirección y el punto exacto, y el
-// barrio sale de ese punto.
+// La dirección (calle y número) es obligatoria en los dos modos, y siempre se
+// guarda en vendedores_privado (061) con el punto exacto: solo la leen el
+// servidor y el admin.
 //
-// Con "No" solo llega el centro del círculo: la calle y el número con que se
-// buscó en el mapa se quedan en el navegador. Igual se vuelve a redondear
+// Con "Sí" (direccionVisible) la dirección y el punto exacto también van a
+// vendedores (lo público), y el barrio sale de ese punto.
+//
+// Con "No" a vendedores va solo el centro del círculo: se vuelve a redondear
 // (por si llega un punto que no está en la grilla) y el barrio sale del
-// centro: lo que se guarda es exactamente lo que se ve. Con "No", la
-// dirección se guarda vacía. Desde la migración 032 esta ruta es la única
-// barrera: se fue el disparador redondear_zona de la base (vendedores está
-// cerrada para el navegador, y las entrecalles zona_* ya no existen).
+// centro: lo público es exactamente lo que se ve. vendedores.direccion queda
+// vacía. Desde la migración 032 esta ruta es la única barrera: se fue el
+// disparador redondear_zona de la base.
+//
+// El punto exacto de "No" es el que encontró la búsqueda de la dirección
+// (latExacta, lngExacta). Si no llega (no se volvió a buscar), se conserva el
+// que ya estaba guardado mientras la dirección sea la misma.
 //
 // La tienda sale de la sesión, nunca de un parámetro. Escribe con
 // service_role, que saltea el disparador de la 006: por eso acá se reabre a
@@ -94,11 +100,9 @@ export async function POST(request) {
 
   // ── Qué se muestra ──
   const direccionVisible = cuerpo.direccionVisible === true;
-  let direccion = null;
-  if (direccionVisible) {
-    direccion = texto(cuerpo.direccion, 200);
-    if (!direccion) return rechazo(400, 'Escribí la calle y el número.');
-  }
+  // Obligatoria siempre: en "No" se guarda privada (061).
+  const direccion = texto(cuerpo.direccion, 200);
+  if (!direccion) return rechazo(400, 'Escribí la calle y el número.');
 
   // ── El punto y el barrio ──
   const lat = numero(cuerpo.lat);
@@ -136,10 +140,43 @@ export async function POST(request) {
       : 'Elegí un barrio de tu localidad.');
   }
 
+  // ── Lo privado: la dirección y el punto exacto, en los dos modos ──
+  const latExacta = numero(cuerpo.latExacta);
+  const lngExacta = numero(cuerpo.lngExacta);
+  const exactaValida = latExacta !== null && lngExacta !== null
+    && latExacta >= AREA.latMin && latExacta <= AREA.latMax && lngExacta >= AREA.lngMin && lngExacta <= AREA.lngMax;
+
+  const { data: privadoAntes, error: errorPrivado } = await admin
+    .from('vendedores_privado')
+    .select('direccion, latitud, longitud')
+    .eq('vendedor_id', vendedor.id)
+    .maybeSingle();
+  if (errorPrivado) {
+    console.error('Ubicación: no se pudo leer la dirección privada', vendedor.id, errorPrivado.message);
+    return rechazo(500, 'No pudimos guardar tu ubicación.');
+  }
+
+  let puntoPrivado;
+  if (direccionVisible) puntoPrivado = { latitud: lat, longitud: lng };
+  else if (exactaValida) puntoPrivado = { latitud: latExacta, longitud: lngExacta };
+  else if (privadoAntes && privadoAntes.direccion === direccion) {
+    puntoPrivado = { latitud: privadoAntes.latitud, longitud: privadoAntes.longitud };
+  } else puntoPrivado = { latitud: null, longitud: null };
+
+  const { error: errorGuardarPrivado } = await admin
+    .from('vendedores_privado')
+    .upsert({ vendedor_id: vendedor.id, direccion, ...puntoPrivado, actualizado_en: new Date().toISOString() },
+      { onConflict: 'vendedor_id' });
+  if (errorGuardarPrivado) {
+    console.error('Ubicación: no se pudo guardar la dirección privada', vendedor.id, errorGuardarPrivado.message);
+    return rechazo(500, 'No pudimos guardar tu ubicación.');
+  }
+
   const campos = {
     direccion_visible: direccionVisible,
     localidad_id: localidadId,
-    direccion,
+    // Lo público: la dirección solo si se muestra.
+    direccion: direccionVisible ? direccion : null,
     barrio_id: barrioId,
     barrio_detectado_automaticamente: !!detectado,
     latitud,

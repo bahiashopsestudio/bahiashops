@@ -438,7 +438,9 @@ export default function AdminVendedorDetallePage() {
               <Dato etiqueta="Muestra su dirección">{vendedor.direccion_visible ? 'Sí' : 'No (zona aproximada)'}</Dato>
               <Dato etiqueta="Localidad">{vendedor.localidades?.nombre}</Dato>
               <Dato etiqueta="Barrio">{vendedor.barrios?.nombre}</Dato>
-              {vendedor.direccion_visible && <Dato etiqueta="Dirección">{vendedor.direccion}</Dato>}
+              <Dato etiqueta={vendedor.direccion_visible ? 'Dirección (pública)' : 'Dirección (privada: no se muestra)'}>
+                {vendedor.vendedores_privado?.direccion || (vendedor.direccion_visible ? vendedor.direccion : 'Sin cargar')}
+              </Dato>
             </Seccion>
 
             <Seccion titulo="Disponibilidad y despacho">

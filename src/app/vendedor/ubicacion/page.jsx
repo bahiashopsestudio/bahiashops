@@ -29,6 +29,8 @@ export default function UbicacionVendedorPage() {
   const [guardando, setGuardando] = useState(false)
   const [guardado, setGuardado] = useState(false)
   const [error, setError] = useState(null)
+  // Las tiendas «solo zona» de antes de la 061 no tienen dirección guardada.
+  const [faltaDireccion, setFaltaDireccion] = useState(false)
 
   useEffect(() => {
     if (menuOpen) { document.body.style.overflow = 'hidden' } else { document.body.style.overflow = '' }
@@ -44,13 +46,31 @@ export default function UbicacionVendedorPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/entrar?next=%2Fvendedor%2Fubicacion'); return }
 
-      const { data: fila } = await supabase
+      // La dirección no se lee desde el navegador (061/062): la privada (y la
+      // copia pública) las da el servidor.
+      const { data: filaPublica } = await supabase
         .from('vendedores')
-        .select('id, localidad_id, direccion_visible, direccion, latitud, longitud, barrio_id')
+        .select('id, localidad_id, direccion_visible, latitud, longitud, barrio_id')
         .eq('usuario_id', user.id)
         .single()
 
-      if (!fila) { setCargando(false); return }
+      if (!filaPublica) { setCargando(false); return }
+
+      let privados = null
+      try {
+        const res = await fetch('/api/vendedor/datos-privados')
+        if (res.ok) privados = await res.json()
+      } catch { /* sin la dirección guardada: el bloque la pide */ }
+      if (!privados) setError('No pudimos cargar tu dirección guardada. Si guardás, escribila de nuevo.')
+      setFaltaDireccion(!!privados && !privados.direccion_privada)
+
+      const fila = {
+        ...filaPublica,
+        direccion: privados?.direccion ?? null,
+        direccion_privada: privados?.direccion_privada ?? null,
+        latitud_privada: privados?.latitud_privada ?? null,
+        longitud_privada: privados?.longitud_privada ?? null,
+      }
 
       // Las activas (migración 017), más la que la tienda ya tenga aunque esté
       // inactiva: si no, el selector la mostraría vacía. La base solo rechaza
@@ -121,6 +141,12 @@ export default function UbicacionVendedorPage() {
         <p style={{ ...fuenteAyuda, fontSize: '14px', color: 'rgba(10,10,10,0.45)', marginBottom: '32px' }}>
           Elegí cómo te ven en el mapa: con tu dirección exacta o con una zona aproximada.
         </p>
+
+        {faltaDireccion && !guardado && (
+          <div className="mb-6 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+            Nos falta tu dirección. Escribí la calle y el número, tocá «Ubicar» y guardá. Se guarda de forma privada: si elegís «Solo la zona», no se muestra en la web ni en el mapa.
+          </div>
+        )}
 
         <div className="mb-8">
           <BloqueUbicacion localidades={localidades} barrios={barrios} inicial={vendedor} onChange={alCambiarUbicacion} />

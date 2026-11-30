@@ -5,7 +5,9 @@
 // Es el mismo proceso que usa la persona desde su perfil, con las mismas
 // verificaciones: si hay una tienda activa, una venta de su tienda sin
 // entregar, un pedido en camino o un pago en proceso, no se puede. Una tienda
-// pausada se cierra (o se borra) con la cuenta. La confirmación es el modal; no se le manda mail a la persona.
+// pausada se cierra con la cuenta. Desde la 058 no se borra nada: la cuenta
+// queda cerrada y sus datos se conservan. La confirmación es el modal; no se
+// le manda mail a la persona.
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -37,7 +39,7 @@ function ModalEliminar({ cuenta, procesando, error, onCancelar, onConfirmar }) {
 
         <div className="px-6 py-4">
           <p className="text-sm text-[#0a0a0a]/60 font-light leading-relaxed m-0">
-            Vas a eliminar la cuenta <strong style={{ fontWeight: 500, color: '#0a0a0a' }}>{cuenta.email}</strong>. No se puede deshacer y no se le avisa por mail.
+            Vas a eliminar la cuenta <strong style={{ fontWeight: 500, color: '#0a0a0a' }}>{cuenta.email}</strong>: deja de existir en el sitio y sus datos se conservan en privado. No se puede deshacer y no se le avisa por mail.
           </p>
           {error && (
             <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>
@@ -129,7 +131,7 @@ export default function AdminCuentasPage() {
         const tienda = data.tienda ? ' Su tienda quedó cerrada.' : ''
         setAviso((data.resultado === 'ya_cerrada'
           ? 'Esa cuenta ya estaba eliminada.'
-          : 'Cuenta cerrada: ya no puede entrar ni se ve en el sitio. Sus datos quedan guardados.') + tienda)
+          : 'Cuenta eliminada: ya no existe en el sitio. Sus datos se conservan en privado.') + tienda)
       } else if (res.status === 409) {
         // Algo cambió desde la búsqueda: se vuelve a mostrar el resultado.
         setConfirmando(false)

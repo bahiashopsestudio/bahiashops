@@ -129,7 +129,7 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
         <p className="m-0 mt-8 text-center">
           <button type="button" onClick={() => setConfirmandoBorrar(true)}
             className="text-[12px] font-light text-[#0a0a0a]/45 underline underline-offset-2 hover:text-[#0a0a0a] cursor-pointer">
-            No quiero aceptar: borrar mi cuenta
+            No quiero aceptar: eliminar mi cuenta
           </button>
         </p>
       </div>
@@ -139,8 +139,8 @@ export default function BienvenidaFormulario({ next, apodoInicial, faltantes }) 
   )
 }
 
-// «¿Borramos tu cuenta?». Al confirmar, el servidor la borra del todo y
-// cierra la sesión; se vuelve al inicio con una carga completa, para que no
+// «¿Eliminamos tu cuenta?». Al confirmar, el servidor la cierra (sus datos se
+// conservan, 058) y cierra la sesión; se vuelve al inicio con una carga completa, para que no
 // quede nada de la sesión en la página.
 function ConfirmarBorrar({ onVolver }) {
   const [borrando, setBorrando] = useState(false)
@@ -166,7 +166,7 @@ function ConfirmarBorrar({ onVolver }) {
       const res = await fetch('/api/cuenta/rechazar-condiciones', { method: 'POST' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error || 'No pudimos borrar tu cuenta. Probá de nuevo en unos minutos.')
+        setError(data.error || 'No pudimos eliminar tu cuenta. Probá de nuevo en unos minutos.')
         setBorrando(false)
         return
       }
@@ -182,9 +182,9 @@ function ConfirmarBorrar({ onVolver }) {
       onClick={(e) => { if (e.target === e.currentTarget && !borrando) onVolver() }}>
       <div role="dialog" aria-modal="true" aria-labelledby="bv-borrar-titulo" aria-describedby="bv-borrar-texto"
         className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-        <h2 id="bv-borrar-titulo" style={{ ...estiloTitulo, fontSize: '22px' }}>¿Borramos tu cuenta?</h2>
+        <h2 id="bv-borrar-titulo" style={{ ...estiloTitulo, fontSize: '22px' }}>¿Eliminamos tu cuenta?</h2>
         <p id="bv-borrar-texto" style={{ ...estiloParrafo, fontSize: '14px', margin: '10px 0 0' }}>
-          Vamos a borrar tu cuenta y los datos que nos dejaste. Si cambiás de idea, podés volver a registrarte cuando quieras.
+          Vamos a eliminar tu cuenta: deja de existir en el sitio y no se puede volver a usar. Los datos que nos dejaste se conservan en privado solo como respaldo ante un reclamo o un problema, y no se usan para ningún otro fin. Si cambiás de idea, podés registrarte de nuevo con el mismo mail cuando quieras.
         </p>
 
         {error && (
@@ -195,7 +195,7 @@ function ConfirmarBorrar({ onVolver }) {
           <button type="button" onClick={borrar} disabled={borrando}
             className={`w-full border transition-colors ${borrando ? 'bg-[#0a0a0a]/20 text-white border-transparent cursor-wait' : 'bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#2a2a2a] cursor-pointer'}`}
             style={estiloBoton}>
-            {borrando ? 'Borrando...' : 'Sí, borrar mi cuenta'}
+            {borrando ? 'Eliminando...' : 'Sí, eliminar mi cuenta'}
           </button>
           <button type="button" ref={volverRef} onClick={onVolver} disabled={borrando}
             className="w-full border border-[#0a0a0a] bg-white text-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-white transition-colors cursor-pointer"

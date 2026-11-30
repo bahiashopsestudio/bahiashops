@@ -223,6 +223,8 @@ export function calcularPedido({
       // Nombre y foto salen de la base: son los que se guardan en el pedido y
       // los que viajan a MercadoPago.
       nombre: producto.nombre,
+      // Se guarda en el pedido (060); no viaja a MercadoPago.
+      descripcion: producto.descripcion ?? null,
       variante: variante || null,
       cantidad,
       precio: dePesos(precioBase),

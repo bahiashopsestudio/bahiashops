@@ -1,4 +1,4 @@
-// «No quiero aceptar: borrar mi cuenta», en la bienvenida.
+// «No quiero aceptar: eliminar mi cuenta», en la bienvenida.
 //
 // Cierra una cuenta recién creada que no aceptó los Términos (desde la 058 no
 // se borra: se cierra y sus datos se conservan; puede volver a registrarse
@@ -17,8 +17,8 @@ import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { evaluarCuenta, eliminarCuenta } from '@/lib/eliminarCuenta';
 import { cerrarSesionSinTrabar } from '@/lib/cerrarSesionServidor';
 
-const CUENTA_EN_USO = 'Tu cuenta ya está en uso. Para borrarla, usá «Eliminar mi cuenta» desde tu perfil.';
-const ERROR = 'No pudimos borrar tu cuenta. Probá de nuevo en unos minutos.';
+const CUENTA_EN_USO = 'Tu cuenta ya está en uso. Para eliminarla, usá «Eliminar mi cuenta» desde tu perfil.';
+const ERROR = 'No pudimos eliminar tu cuenta. Probá de nuevo en unos minutos.';
 
 export async function POST() {
   const supabase = await createClient();

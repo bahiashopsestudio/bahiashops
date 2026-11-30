@@ -50,18 +50,27 @@ export default function EnviosPage() {
 
       const { data, error } = await supabase
         .from('vendedores')
-        .select('id, metodos_entrega_default, costos_envio_zona, direccion_visible, direccion, latitud, longitud')
+        .select('id, metodos_entrega_default, costos_envio_zona, direccion_visible, latitud, longitud')
         .eq('usuario_id', user.id)
         .single();
 
       if (error) { console.error('Error cargando vendedor:', error); setCargando(false); return; }
+
+      // La dirección pública no se lee desde el navegador (061/062): la da el
+      // servidor. Solo se usa para el texto del retiro; sin ella, el texto
+      // queda genérico.
+      let direccionPublica = null;
+      try {
+        const res = await fetch('/api/vendedor/datos-privados');
+        if (res.ok) direccionPublica = (await res.json()).direccion ?? null;
+      } catch { /* el texto del retiro queda sin la dirección */ }
 
       if (data) {
         setVendedorId(data.id);
         setEntrega(entregaDesdeVendedor(data));
         setTienda({
           direccionVisible: data.direccion_visible,
-          direccion: data.direccion,
+          direccion: direccionPublica,
           tienePunto: data.latitud !== null && data.longitud !== null,
         });
       }

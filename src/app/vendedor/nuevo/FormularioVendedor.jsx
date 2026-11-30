@@ -345,9 +345,9 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     // La tienda ya existe: lo guardado en el navegador ya no hace falta.
     borrarAltaGuardada()
 
-    // La ubicación va aparte, por el servidor: el punto exacto de quien no
-    // muestra su dirección no tiene que llegar nunca a la base. Si falla, la
-    // tienda queda creada sin ubicación y el panel le pide completarla.
+    // La ubicación va aparte, por el servidor: la dirección y el punto exacto
+    // se guardan privados (061), y a lo público solo va lo que se muestra. Si
+    // falla, la tienda queda creada sin ubicación y el panel le pide completarla.
     const resultadoUbicacion = await guardarUbicacion(ubicacion)
     const falloUbicacion = resultadoUbicacion.ok ? null : resultadoUbicacion.error
 
@@ -683,6 +683,8 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
             inicial={ubicacion ? {
               localidad_id: ubicacion.localidadId, direccion_visible: ubicacion.direccionVisible,
               direccion: ubicacion.direccion, latitud: ubicacion.lat, longitud: ubicacion.lng, barrio_id: ubicacion.barrioId,
+              // El punto exacto que ya había encontrado la búsqueda (061).
+              latitud_privada: ubicacion.latExacta, longitud_privada: ubicacion.lngExacta,
             } : { localidad_id: localidadElegida }}
             onChange={setUbicacion}
           />

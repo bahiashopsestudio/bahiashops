@@ -51,7 +51,7 @@ const NO_ENCONTRADA = 'No encontramos esa dirección. Arrastrá el aro (o el pun
 
 const VERDE = PIELES.claro.pin
 const NOTA_EXACTA = 'Tu dirección escrita no se muestra en la tienda: la recibe solo quien te compra con retiro.'
-const NOTA_ZONA = 'Tu punto exacto no se guarda: solo el centro del casillero. En la tienda se ve el aro y el barrio. Si alguien te compra con retiro, le pasás la dirección por WhatsApp.'
+const NOTA_ZONA = 'En la tienda y en el mapa solo se ven el aro y el barrio. Si alguien te compra con retiro, le pasás la dirección por WhatsApp.'
 
 // Una de las dos tarjetas de "Qué ve el público". Por dentro es una opción de
 // radio, así funciona con el teclado y con los lectores de pantalla.
@@ -119,9 +119,12 @@ export async function guardarUbicacion(datos) {
       body: JSON.stringify({
         localidadId: datos.localidadId,
         direccionVisible: datos.direccionVisible,
-        direccion: datos.direccionVisible ? datos.direccion : null,
+        // Siempre: en "Solo la zona" se guarda privada (061).
+        direccion: datos.direccion,
         lat: datos.lat,
         lng: datos.lng,
+        latExacta: datos.latExacta ?? null,
+        lngExacta: datos.lngExacta ?? null,
         barrioId: datos.barrioId,
       }),
     })
@@ -134,15 +137,19 @@ export async function guardarUbicacion(datos) {
 }
 
 // inicial: la fila de vendedores (localidad_id, direccion_visible, direccion,
-// latitud, longitud, barrio_id), o null en el alta.
+// latitud, longitud, barrio_id), o null en el alta. Con la dirección privada
+// (061), si la hay: direccion_privada, latitud_privada, longitud_privada.
 export default function BloqueUbicacion({ localidades = [], barrios = [], inicial = null, onChange }) {
   const tienePunto = inicial?.latitud != null && inicial?.longitud != null
   const puntoInicial = tienePunto ? { lat: Number(inicial.latitud), lng: Number(inicial.longitud) } : null
   // Para no perder un barrio elegido a mano cuando el mapa vuelve a cargar
   // el punto guardado y no lo detecta.
   const puntoGuardado = useRef(puntoInicial)
-  const ultimoExacto = useRef(inicial?.direccion_visible === true ? puntoInicial : null)
-  const direccionInicial = inicial?.direccion_visible ? separarDireccion(inicial.direccion) : { calle: '', numero: '' }
+  const puntoPrivado = inicial?.latitud_privada != null && inicial?.longitud_privada != null
+    ? { lat: Number(inicial.latitud_privada), lng: Number(inicial.longitud_privada) } : null
+  const ultimoExacto = useRef(inicial?.direccion_visible === true ? puntoInicial : puntoPrivado)
+  // La dirección se edita en los dos modos: la privada, o la que traía el alta.
+  const direccionInicial = separarDireccion(inicial?.direccion_privada ?? inicial?.direccion ?? '')
 
   const [localidadId, setLocalidadId] = useState(inicial?.localidad_id ? String(inicial.localidad_id) : '')
   // "Solo la zona" marcado de entrada.
@@ -175,13 +182,13 @@ export default function BloqueUbicacion({ localidades = [], barrios = [], inicia
   let faltante = null
   if (!localidadId) faltante = 'Elegí tu localidad.'
   else if (!localidadTieneBarrios) faltante = 'Por ahora Bahía Shops no está disponible en esa localidad.'
-  else if (direccionVisible && !direccionCompleta) faltante = 'Escribí la calle y el número.'
+  else if (!direccionCompleta) faltante = 'Escribí la calle y el número.'
   else if (direccionVisible && !punto) faltante = 'Tocá "Ubicar" para marcar tu dirección en el mapa.'
-  else if (!direccionVisible && !punto) faltante = 'Escribí la calle y el número y tocá "Ubicar" para ubicar tu zona.'
+  else if (!direccionVisible && !punto) faltante = 'Tocá "Ubicar" para ubicar tu zona en el mapa.'
   else if (!barrioId) faltante = 'Elegí tu barrio.'
 
-  // Con "No", la calle y el número no salen de acá.
-  const direccionParaGuardar = direccionVisible ? `${calle.trim()} ${numero.trim()}`.trim() : ''
+  // En los dos modos: con "No" se guarda privada (061).
+  const direccionParaGuardar = `${calle.trim()} ${numero.trim()}`.trim()
 
   useEffect(() => {
     onChange({
@@ -190,6 +197,10 @@ export default function BloqueUbicacion({ localidades = [], barrios = [], inicia
       direccion: direccionParaGuardar,
       lat: punto?.lat ?? null,
       lng: punto?.lng ?? null,
+      // El punto exacto (privado): el marcado, o con "No" el que encontró la
+      // búsqueda de la dirección.
+      latExacta: direccionVisible ? (punto?.lat ?? null) : (ultimoExacto.current?.lat ?? null),
+      lngExacta: direccionVisible ? (punto?.lng ?? null) : (ultimoExacto.current?.lng ?? null),
       barrioId: barrioId ? Number(barrioId) : null,
       completo: !faltante,
       faltante,
@@ -319,7 +330,7 @@ export default function BloqueUbicacion({ localidades = [], barrios = [], inicia
             <span className={ayudaClasses} style={fuenteAyuda}>
               {direccionVisible
                 ? 'Escribí tu dirección y tocá "Ubicar".'
-                : 'La usamos solo para ubicar tu zona en el mapa. No se guarda ni se muestra.'}
+                : 'Tu dirección se guarda de forma privada: no se muestra en la web ni en el mapa, donde solo aparece tu zona.'}
             </span>
             <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
               <label className="flex flex-col gap-1 flex-[2]">

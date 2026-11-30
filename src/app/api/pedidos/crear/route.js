@@ -112,7 +112,9 @@ export async function POST(request) {
     .select(
       `${CAMPOS_VENDIBLE}, nombre_negocio, ` +
       // Para recalcular el envío del lado del servidor.
-      'latitud, longitud, metodos_entrega_default, costos_envio_zona'
+      'latitud, longitud, metodos_entrega_default, costos_envio_zona, ' +
+      // Lo que el pedido guarda congelado de la tienda (060).
+      'usuario_id, email_contacto, telefono_contacto'
     )
     .eq('id', vendedorId)
     .maybeSingle();
@@ -173,7 +175,7 @@ export async function POST(request) {
 
   const { data: vigentes, error: errorProductos } = await admin
     .from('productos')
-    .select('id, nombre, precio, tiene_variantes, propiedad_1_nombre')
+    .select('id, nombre, descripcion, precio, tiene_variantes, propiedad_1_nombre')
     .in('id', idsPedidos)
     .eq('vendedor_id', vendedorId)
     .eq('estado', 'activo');
@@ -470,6 +472,16 @@ export async function POST(request) {
     console.warn(`Tienda ${vendedorId}: la cuenta de MercadoPago no tiene mp_user_id; el pedido se crea sin saber qué cuenta lo cobra.`);
   }
 
+  // La dirección privada de la tienda, para congelarla en el pedido (061). Si
+  // no se puede leer, el pedido se crea igual, sin ella.
+  const { data: privadoTienda, error: errorPrivadoTienda } = await admin
+    .from('vendedores_privado')
+    .select('direccion')
+    .eq('vendedor_id', vendedorId)
+    .maybeSingle();
+  if (errorPrivadoTienda) console.error('[crear-pedido/direccion-tienda]', vendedorId, errorPrivadoTienda.message);
+  const direccionPrivadaTienda = privadoTienda?.direccion || null;
+
   // 6. Anotar el pedido en la libreta (estado: pendiente, porque todavía no pagó).
   //
   // Dos plazos que no se pisan (src/lib/vencimientoPago.js): el link de pago
@@ -495,6 +507,8 @@ export async function POST(request) {
       // Copia congelada: el historial del comprador tiene que poder nombrar la
       // tienda aunque después se bloquee o cambie de nombre.
       vendedor_nombre: vendedor.nombre_negocio,
+      // Lo congelado privado (mail, contacto y dirección de la tienda) va a
+      // pedidos_privado, más abajo: pedidos la puede leer quien compró (063).
       // Sólo la dirección verificada en el paso 3b: es exactamente el id que se
       // comprobó, no el valor crudo que mandó el navegador. Y sólo si el
       // método la usa.
@@ -543,12 +557,37 @@ export async function POST(request) {
     );
   }
 
+  // 6b. Lo congelado que solo ven el servidor y el admin (060, 061, 063):
+  // quién compró y cómo se contactaba a la tienda (y dónde estaba) al momento
+  // de la compra, aunque después cambien o se cierren. Si no se puede guardar,
+  // el pedido no se crea: es el registro ante un reclamo.
+  const { error: errorPrivado } = await admin
+    .from('pedidos_privado')
+    .insert({
+      pedido_id: pedido.id,
+      comprador_email: user.email || null,
+      vendedor_usuario_id: vendedor.usuario_id,
+      vendedor_email_contacto: vendedor.email_contacto || null,
+      vendedor_telefono: vendedor.telefono_contacto || null,
+      vendedor_direccion: direccionPrivadaTienda,
+    });
+
+  if (errorPrivado) {
+    console.error('[crear-pedido/privado]', errorPrivado.message);
+    const { error: errorBorrado } = await admin.from('pedidos').delete().eq('id', pedido.id);
+    if (errorBorrado) console.error('[crear-pedido/borrar-sin-privado]', errorBorrado.message);
+    return NextResponse.json({ error: 'No se pudo crear el pedido.' }, { status: 500 });
+  }
+
   // 7. Guardar la "foto" de los productos (nombre y precio de este momento).
   // Todo sale del cálculo del servidor, no del carrito.
   const itemsParaGuardar = calculo.lineas.map((linea) => ({
     pedido_id: pedido.id,
     producto_id: linea.productoId,
+    // No se pone en null si después se elimina el producto (060).
+    producto_id_original: linea.productoId,
     nombre: linea.nombre,
+    descripcion: linea.descripcion,
     variante: linea.variante,
     precio: linea.precio,
     cantidad: linea.cantidad,
@@ -560,6 +599,9 @@ export async function POST(request) {
     .insert(itemsParaGuardar);
 
   if (errorItems) {
+    // El pedido no llegó a existir: primero su fila privada (RESTRICT, 063).
+    const { error: errorBorradoPrivado } = await admin.from('pedidos_privado').delete().eq('pedido_id', pedido.id);
+    if (errorBorradoPrivado) console.error('[crear-pedido/borrar-privado-sin-items]', errorBorradoPrivado.message);
     const { error: errorBorrado } = await admin.from('pedidos').delete().eq('id', pedido.id);
     if (errorBorrado) console.error('[crear-pedido/borrar-sin-items]', errorBorrado.message);
     return NextResponse.json(

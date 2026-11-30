@@ -15,8 +15,9 @@ function sinMails(texto) {
   return String(texto ?? '').replace(/[^\s"'<>(),;]+@[^\s"'<>(),;]+/g, '[mail]')
 }
 
-// tienda: el nombre de la tienda que tenía (se cerró o se borró con la
-// cuenta), o null. Se lee ANTES de eliminar: después ya no está.
+// tienda: el nombre de la tienda que tenía (se cerró con la cuenta), o null.
+// Desde la 058 la cuenta se cierra y sus datos se conservan: el mail no
+// promete borrarlos.
 export function armarMailCuentaEliminada({ nombre, tienda = null } = {}) {
   const asunto = 'Eliminamos tu cuenta de Bahía Shops'
   const quien = String(nombre ?? '').trim()
@@ -24,9 +25,11 @@ export function armarMailCuentaEliminada({ nombre, tienda = null } = {}) {
   const nombreTienda = String(tienda ?? '').trim()
 
   const parrafos = [
-    `${saludo} como pediste, eliminamos tu cuenta y tus datos de Bahía Shops.`,
+    `${saludo} como pediste, eliminamos tu cuenta de Bahía Shops: dejó de existir en el sitio y no se puede volver a usar.`,
+    'Tus datos se conservan en privado solo como respaldo ante un reclamo o un problema, y no se usan para ningún otro fin.',
     ...(nombreTienda ? [`Tu tienda ${nombreTienda} fue cerrada permanentemente.`] : []),
-    'Si tenías compras, siguen en el registro de ventas de cada tienda, sin tus datos. Lo que pagaste queda en tu cuenta de MercadoPago, como siempre.',
+    'Si tenías compras, siguen registradas y las tiendas ya no ven tus datos. Tus pagos quedan registrados en tu cuenta de Mercado Pago, como siempre.',
+    'Si querés volver, podés registrarte de nuevo con este mail.',
     'Si no fuiste vos quien lo pidió, respondé este mail.',
   ]
   const pie = 'Es el último mail que te mandamos. Bahía Shops · Bahía Blanca, Argentina.'
