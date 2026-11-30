@@ -3,7 +3,11 @@
 // escribe ni lee usuarios_privado ni vendedores_privado.
 //
 //   GET                                   -> { tiene_dni, cuit_enmascarado }
-//   POST { cuit, dni?, soloVerificar }    -> { ok } | { ok: false, errores: { cuit?, dni? } }
+//   POST { cuit, titular, titularNombre?, dni?, soloVerificar }
+//        -> { ok } | { ok: false, errores: { cuit?, titular?, dni? } }
+//
+// titular (067): 'propio' (a nombre de la dueña: tiene que coincidir con su
+// DNI) o 'tercero' (una empresa u otra persona: con razón social o nombre).
 //
 // soloVerificar (antes de crear la tienda): revisa formato y que no estén en
 // uso, sin guardar nada. Sin soloVerificar (con la tienda ya creada): guarda.
@@ -13,7 +17,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
-import { cuitEnmascarado, MENSAJES_CUIT, MENSAJES_DNI } from '@/lib/identidad';
+import { cuitEnmascarado, cuitNoCoincideConDni, MENSAJES_CUIT, MENSAJES_DNI } from '@/lib/identidad';
 
 const ERROR = 'No pudimos guardar tus datos. Probá de nuevo en un momento.';
 
@@ -55,6 +59,8 @@ export async function POST(request) {
   const soloVerificar = cuerpo?.soloVerificar === true;
   const cuit = typeof cuerpo?.cuit === 'string' ? cuerpo.cuit : '';
   const dni = typeof cuerpo?.dni === 'string' ? cuerpo.dni : '';
+  const titular = cuerpo?.titular === 'propio' || cuerpo?.titular === 'tercero' ? cuerpo.titular : null;
+  const titularNombre = typeof cuerpo?.titularNombre === 'string' ? cuerpo.titularNombre : '';
 
   const admin = getServiceRoleClient();
 
@@ -93,15 +99,23 @@ export async function POST(request) {
   }
 
   if (!cuit.trim()) errores.cuit = 'Falta el CUIT.';
+  else if (!titular) errores.titular = 'Elegí a nombre de quién está el CUIT.';
+  // El DNI que se acaba de escribir (todavía sin guardar): la base solo puede
+  // comparar con uno guardado.
+  else if (titular === 'propio' && !cuenta?.dni && cuitNoCoincideConDni(cuit, dni)) errores.cuit = MENSAJES_CUIT.no_coincide_dni;
   else {
     const { data, error } = await admin.rpc('rpc_guardar_cuit', {
       p_vendedor: vendedorId, p_cuit: cuit, p_usuario: user.id, p_solo_verificar: soloVerificar,
+      p_titular: titular, p_titular_nombre: titular === 'tercero' ? titularNombre : null,
     });
     if (error || !data) {
       console.error('Identidad: rpc_guardar_cuit', user.id, error?.message || 'sin respuesta');
       return NextResponse.json({ error: ERROR }, { status: 500 });
     }
-    if (!data.ok) errores.cuit = MENSAJES_CUIT[data.motivo] || 'Revisá el CUIT.';
+    if (!data.ok) {
+      if (data.motivo === 'falta_titular') errores.titular = MENSAJES_CUIT.falta_titular;
+      else errores.cuit = MENSAJES_CUIT[data.motivo] || 'Revisá el CUIT.';
+    }
   }
 
   if (Object.keys(errores).length > 0) return NextResponse.json({ ok: false, errores }, { status: 400 });

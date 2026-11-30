@@ -10,7 +10,7 @@ import ModalContacto from '@/components/ModalContacto'
 import { useCasillaCondiciones, useCondicionesDeLaCuenta, registrarAceptacion } from '@/components/CasillaCondiciones'
 import BloqueEmailContacto from '@/components/BloqueEmailContacto'
 import { normalizarEmail } from '@/lib/emailContacto'
-import { cuitValido, dniValido, soloNumeros, cuitNoCoincideConDni, MENSAJES_CUIT, MENSAJES_DNI } from '@/lib/identidad'
+import { cuitValido, dniValido, soloNumeros, cuitNoCoincideConDni, esCuitDeEmpresa, MENSAJES_CUIT, MENSAJES_DNI } from '@/lib/identidad'
 import { leerAltaGuardada, guardarAlta, borrarAltaGuardada, CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
@@ -65,6 +65,10 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   // verifican al pasar del paso 1 y se guardan después del alta, por el
   // servidor. El DNI no se guarda en el borrador del navegador.
   const [cuit, setCuit] = useState('')
+  // A nombre de quién está el CUIT (067): 'propio' | 'tercero', y la razón
+  // social o el nombre del titular si es de una empresa u otra persona.
+  const [titularCuit, setTitularCuit] = useState(null)
+  const [titularNombre, setTitularNombre] = useState('')
   const [dni, setDni] = useState('')
   const [tieneDniCuenta, setTieneDniCuenta] = useState(null)
   const [erroresIdentidad, setErroresIdentidad] = useState({})
@@ -194,7 +198,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       setPlataformaSitio(g.plataformaSitio ?? ''); setSitioWeb(g.sitioWeb ?? '')
       setRedSecundariaTipo(g.redSecundariaTipo ?? ''); setRedSecundariaUrl(g.redSecundariaUrl ?? '')
       setWhatsapp(g.whatsapp ?? ''); setUsarOtroEmail(!!g.usarOtroEmail); setEmailContacto(g.emailContacto ?? '')
-      setCuit(g.cuit ?? '')
+      setCuit(g.cuit ?? ''); setTitularCuit(g.titularCuit ?? null); setTitularNombre(g.titularNombre ?? '')
       setCategoriaId(g.categoriaId ?? ''); setSellosSeleccionados(Array.isArray(g.sellosSeleccionados) ? g.sellosSeleccionados : [])
       setAlimentosCamino(g.alimentosCamino ?? null)
       if (g.horarios) setHorarios(g.horarios)
@@ -213,10 +217,10 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
       redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
       sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
-      ubicacion, localidadElegida, paso, cuit,
+      ubicacion, localidadElegida, paso, cuit, titularCuit, titularNombre,
     })
   }, [recuperado, userId, nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
-    redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId, cuit,
+    redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId, cuit, titularCuit, titularNombre,
     sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
     ubicacion, localidadElegida, paso])
 
@@ -231,10 +235,25 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     return () => { vigente = false }
   }, [userId])
 
+  // Lo que viaja a /api/vendedor/identidad (al verificar y al guardar).
+  function cuerpoIdentidad() {
+    return {
+      cuit: soloNumeros(cuit),
+      titular: titularCuit,
+      titularNombre: titularCuit === 'tercero' ? titularNombre.trim() : undefined,
+      dni: tieneDniCuenta ? undefined : soloNumeros(dni),
+    }
+  }
+
   // Formato en el navegador y, si está bien, que no estén en uso (servidor).
   async function verificarIdentidad() {
     const errores = {}
     if (!cuitValido(cuit)) errores.cuit = soloNumeros(cuit) ? MENSAJES_CUIT.invalido : 'Falta el CUIT.'
+    // A nombre de quién está (067).
+    if (!titularCuit) errores.titular = 'Elegí a nombre de quién está el CUIT.'
+    else if (titularCuit === 'tercero' && titularNombre.trim().length < 2) errores.titular = MENSAJES_CUIT.falta_titular
+    else if (titularCuit === 'propio' && cuitValido(cuit) && esCuitDeEmpresa(cuit)) errores.cuit = MENSAJES_CUIT.titular_empresa
+    else if (titularCuit === 'propio' && cuitNoCoincideConDni(cuit, dni)) errores.cuit = MENSAJES_CUIT.no_coincide_dni
     if (!tieneDniCuenta && !dniValido(dni)) errores.dni = soloNumeros(dni) ? MENSAJES_DNI.invalido : 'Falta tu DNI.'
     if (Object.keys(errores).length > 0) { setErroresIdentidad(errores); return false }
 
@@ -242,7 +261,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     try {
       const res = await fetch('/api/vendedor/identidad', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cuit: soloNumeros(cuit), dni: tieneDniCuenta ? undefined : soloNumeros(dni), soloVerificar: true }),
+        body: JSON.stringify({ ...cuerpoIdentidad(), soloVerificar: true }),
       })
       const datos = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -413,7 +432,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     try {
       const res = await fetch('/api/vendedor/identidad', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cuit: soloNumeros(cuit), dni: tieneDniCuenta ? undefined : soloNumeros(dni) }),
+        body: JSON.stringify(cuerpoIdentidad()),
       })
       const datos = await res.json().catch(() => ({}))
       if (!res.ok) falloIdentidad = Object.values(datos.errores || {}).filter(Boolean).join(' ') || datos.error || 'error'
@@ -759,11 +778,29 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
               </label>
             )}
 
-            {cuitNoCoincideConDni(cuit, dni) && (
-              <span className="text-xs text-amber-800">
-                El CUIT no coincide con tu DNI. Si es el de otra persona o el de una empresa, está bien: seguí.
-              </span>
-            )}
+            {/* A nombre de quién está el CUIT (067) */}
+            <div role="radiogroup" aria-labelledby="titular-cuit" className="flex flex-col gap-2">
+              <span id="titular-cuit" className="text-sm text-[#0a0a0a]/60 font-light">¿A nombre de quién está el CUIT? *</span>
+              {[
+                { valor: 'propio', texto: 'A mi nombre' },
+                { valor: 'tercero', texto: 'De una empresa o de otra persona' },
+              ].map((opcion) => (
+                <label key={opcion.valor} className="flex items-center gap-2 text-sm text-[#0a0a0a] font-light cursor-pointer">
+                  <input type="radio" name="titular_cuit" checked={titularCuit === opcion.valor}
+                    onChange={() => { setTitularCuit(opcion.valor); setErroresIdentidad((x) => ({ ...x, titular: undefined, cuit: undefined })) }} />
+                  {opcion.texto}
+                </label>
+              ))}
+              {titularCuit === 'tercero' && (
+                <label className="flex flex-col gap-1.5 mt-1">
+                  <span className="text-sm text-[#0a0a0a]/60 font-light">Razón social o nombre del titular *</span>
+                  <input type="text" value={titularNombre} maxLength={120}
+                    onChange={(e) => { setTitularNombre(e.target.value); setErroresIdentidad((x) => ({ ...x, titular: undefined })) }}
+                    className={`${inputClasses} ${erroresIdentidad.titular ? '!border-red-400' : ''}`} />
+                </label>
+              )}
+              {erroresIdentidad.titular && <span className="text-xs text-red-700">{erroresIdentidad.titular}</span>}
+            </div>
 
             <span className={ayudaClasses} style={fuenteAyuda}>
               {tieneDniCuenta === false ? 'No se muestran en la tienda ni los ve quien compra' : 'No se muestra en la tienda ni lo ve quien compra'}: se guarda{tieneDniCuenta === false ? 'n' : ''} en privado solo como respaldo ante un reclamo o un problema.

@@ -61,4 +61,11 @@ export const MENSAJES_CUIT = {
   ya_cargado: 'Tu tienda ya tiene otro CUIT. Para cambiarlo, escribinos a hola@bahiashops.com.ar.',
   cuenta_cerrada: 'Esta cuenta fue eliminada.',
   no_existe: 'No encontramos tu tienda.',
+  // A nombre de quién está (067).
+  no_coincide_dni: 'Ese CUIT no coincide con tu DNI. Si es de una empresa o de otra persona, elegí esa opción.',
+  titular_empresa: 'Ese es un CUIT de empresa: elegí «De una empresa o de otra persona» y escribí la razón social.',
+  falta_titular: 'Escribí la razón social de la empresa o el nombre de quien es titular del CUIT.',
 }
+
+// ¿Es un CUIT de empresa (30, 33, 34)? Un CUIT así no puede estar «a mi nombre».
+export const esCuitDeEmpresa = (cuit) => ['30', '33', '34'].includes(soloNumeros(cuit).slice(0, 2))

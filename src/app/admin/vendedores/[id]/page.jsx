@@ -52,6 +52,40 @@ function conProtocolo(u) {
 
 // ── Piezas de presentación ─────────────────────────────────────────────
 
+const COMPARACION = {
+  coincide: 'Coincide con el CUIT',
+  no_coincide: 'No coincide con el CUIT',
+  sin_cuit: 'Sin CUIT para comparar',
+  sin_datos: 'Mercado Pago no informó el documento',
+}
+
+const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : null)
+
+// El historial de cuentas de Mercado Pago (067): una fila por conexión.
+function HistorialMp({ filas }) {
+  const lista = [...(filas || [])].sort((a, b) => new Date(b.conectada_en) - new Date(a.conectada_en))
+  if (lista.length === 0) return <Dato etiqueta="Cuentas">Ninguna anotada</Dato>
+  return lista.map((c) => {
+    const cuenta = [c.mp_nickname, c.mp_user_id && `id ${c.mp_user_id}`].filter(Boolean).join(' · ') || 'Cuenta sin nombre'
+    const documento = [
+      c.doc_tipo && c.doc_numero && `${c.doc_tipo} ${c.doc_numero}`,
+      c.empresa_cuit && `empresa ${c.empresa_cuit}${c.empresa_razon_social ? ` (${c.empresa_razon_social})` : ''}`,
+    ].filter(Boolean).join(' · ') || 'sin documento'
+    const revision = c.comparacion !== 'no_coincide' ? ''
+      : c.revisado_en ? ` · revisada ${fechaCorta(c.revisado_en)}${c.revisado_nota ? `: ${c.revisado_nota}` : ''}` : ' · sin revisar'
+    return (
+      <Dato key={c.id} etiqueta={`${fechaCorta(c.conectada_en)}${c.origen === 'migracion_067' ? ' (consultada al publicar la tanda 5)' : ''}`}>
+        {cuenta} · {documento} ·{' '}
+        <strong style={{ fontWeight: 500, color: c.comparacion === 'no_coincide' ? '#b3261e' : undefined }}>
+          {COMPARACION[c.comparacion] || c.comparacion}
+        </strong>
+        {revision}
+        {c.desconectada_en ? ` · desconectada ${fechaCorta(c.desconectada_en)}` : ' · conectada'}
+      </Dato>
+    )
+  })
+}
+
 function Seccion({ titulo, children }) {
   return (
     <section style={{ marginBottom: '28px' }}>
@@ -426,6 +460,15 @@ export default function AdminVendedorDetallePage() {
               <Dato etiqueta="Descripción corta">{vendedor.descripcion_corta}</Dato>
               <Dato etiqueta="Descripción larga">{vendedor.descripcion_larga}</Dato>
               <Dato etiqueta="CUIT (privado)">{vendedor.vendedores_privado?.cuit || 'Sin cargar'}</Dato>
+              <Dato etiqueta="Titular del CUIT">
+                {vendedor.vendedores_privado?.cuit_titular === 'propio' ? 'A nombre de la dueña'
+                  : vendedor.vendedores_privado?.cuit_titular === 'tercero' ? `Empresa u otra persona: ${vendedor.vendedores_privado.cuit_titular_nombre || '—'}`
+                  : 'Sin dato'}
+              </Dato>
+            </Seccion>
+
+            <Seccion titulo="Cuentas de Mercado Pago (historial)">
+              <HistorialMp filas={vendedor.vendedores_cuentas_mp} />
             </Seccion>
 
             <Seccion titulo="Contacto">

@@ -257,6 +257,8 @@ export default function AdminDashboard() {
   const [categorias, setCategorias] = useState([])
   const [pendientesModeracion, setPendientesModeracion] = useState(0)
   const [revisarDespues, setRevisarDespues] = useState(0)
+  // Cuentas de Mercado Pago cuyo titular no coincide con el CUIT (067).
+  const [titularesPendientes, setTitularesPendientes] = useState(0)
   const [denunciasPendientes, setDenunciasPendientes] = useState(0)
   const [vendedoresNuevos, setVendedoresNuevos] = useState(0)
   const [errorConteo, setErrorConteo] = useState('')
@@ -311,6 +313,15 @@ export default function AdminDashboard() {
         }
       } catch (err) {
         console.error('No se pudo contar la cola de moderación', err)
+      }
+
+      // «Revisar titular» (067): solo lo lee el servidor.
+      try {
+        const resTitulares = await fetch('/api/admin/titulares?conteo=1')
+        if (resTitulares.ok) setTitularesPendientes((await resTitulares.json()).total || 0)
+        else console.error('No se pudo contar «Revisar titular»', resTitulares.status)
+      } catch (err) {
+        console.error('No se pudo contar «Revisar titular»', err)
       }
 
       // Productos con denuncias pendientes + reseñas por revisar (las dos
@@ -451,6 +462,19 @@ export default function AdminDashboard() {
             className="max-w-[900px] mx-auto px-5 md:px-8 grid grid-cols-1 md:grid-cols-2"
             style={{ paddingBottom: '100px', gap: '16px' }}
           >
+            {titularesPendientes > 0 && (
+              <Tarjeta
+                href="/admin/titulares"
+                icono={<IconoBandera />}
+                iconoFondo="#fce4e4"
+                iconoColor="#cc152b"
+                titulo="Revisar titular"
+                desc="Tiendas cuya cuenta de Mercado Pago está a nombre de otra persona o empresa que el CUIT cargado."
+                badge={`${titularesPendientes} para revisar`}
+                badgeTipo="azul"
+                flecha="Revisar →"
+              />
+            )}
             <Tarjeta
               href={pendientesModeracion === 0 && revisarDespues > 0 ? '/admin/moderacion?pestana=revisar' : '/admin/moderacion'}
               icono={<IconoCheck />}

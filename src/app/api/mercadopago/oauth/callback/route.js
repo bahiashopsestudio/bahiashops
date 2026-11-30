@@ -12,6 +12,7 @@ import { leerCuentaDeMp, cancelarPendientesPorCuentaMp } from '@/lib/mercadopago
 import { enviarMailCuentaMp } from '@/lib/mailsCuentaMp';
 import { mailsDeSeguridadDeTienda } from '@/lib/mailTienda';
 import { COOKIE_ESTADO_MP, estadoMpValido } from '@/lib/mercadopago/estado';
+import { filaDeCuentaMp } from '@/lib/identidadMp';
 
 const PERFIL = '/vendedor/perfil';
 
@@ -31,6 +32,32 @@ function alPerfil(request, params) {
 
 function conError(request, motivo) {
   return alPerfil(request, { mp: 'error', motivo });
+}
+
+// Cierra las filas abiertas del historial y anota la cuenta recién conectada.
+async function anotarCuentaMp(admin, { vendedorId, mpUserId, nickname, titular }) {
+  try {
+    const { data: privado, error: errorCuit } = await admin
+      .from('vendedores_privado').select('cuit').eq('vendedor_id', vendedorId).maybeSingle();
+    if (errorCuit) throw new Error(`leer el CUIT: ${errorCuit.message}`);
+
+    const ahora = new Date().toISOString();
+    const { error: errorCerrar } = await admin
+      .from('vendedores_cuentas_mp').update({ desconectada_en: ahora })
+      .eq('vendedor_id', vendedorId).is('desconectada_en', null);
+    if (errorCerrar) throw new Error(`cerrar la anterior: ${errorCerrar.message}`);
+
+    const fila = filaDeCuentaMp({ datosUsersMe: titular, mpUserId, nickname, cuitTienda: privado?.cuit });
+    const { error: errorAnotar } = await admin
+      .from('vendedores_cuentas_mp').insert({ vendedor_id: vendedorId, origen: 'conexion', conectada_en: ahora, ...fila });
+    if (errorAnotar) throw new Error(`anotar: ${errorAnotar.message}`);
+
+    if (fila.comparacion === 'no_coincide') {
+      console.warn(`Cuenta de MP de la tienda ${vendedorId}: el titular no coincide con el CUIT (queda en «Revisar titular» del admin).`);
+    }
+  } catch (err) {
+    console.error(`Historial de cuentas de MP, tienda ${vendedorId}: no se pudo ${err?.message || err}`);
+  }
 }
 
 export async function GET(request) {
@@ -187,6 +214,17 @@ export async function GET(request) {
     );
     return conError(request, 'no_guardado');
   }
+
+  // 3b. El historial de cuentas de Mercado Pago (067): una fila por conexión,
+  // sin pisar las anteriores, con el documento que informa Mercado Pago y su
+  // comparación con el CUIT de la tienda. A mejor esfuerzo: si falla, la
+  // conexión sigue y queda en el log.
+  await anotarCuentaMp(admin, {
+    vendedorId: vendedor.id,
+    mpUserId,
+    nickname,
+    titular: cuentaNueva && cuentaNueva.id === mpUserId ? cuentaNueva.titular : null,
+  });
 
   // 4. Marcar al vendedor como conectado (para la interfaz).
   const { error: errorFlag } = await admin

@@ -91,6 +91,17 @@ export async function POST() {
     );
   }
 
+  // 3b. El historial de cuentas (067) no se borra: la cuenta queda anotada con
+  // la fecha en que se desconectó. A mejor esfuerzo.
+  const { error: errorHistorial } = await admin
+    .from('vendedores_cuentas_mp')
+    .update({ desconectada_en: new Date().toISOString() })
+    .eq('vendedor_id', vendedor.id)
+    .is('desconectada_en', null);
+  if (errorHistorial) {
+    console.error('Desconexión de MP: no se pudo anotar en el historial', vendedor.id, errorHistorial.message);
+  }
+
   // 4. Recién ahora, con los tokens ya fuera de la base, apagamos el flag.
   const { error: errorFlag } = await admin
     .from('vendedores')

@@ -25,10 +25,13 @@ export const MOTIVO_CUENTA_MP_CAMBIADA = 'cuenta_mp_cambiada'
 // Lo que hace falta de cada pedido para decidir y, después, para avisar.
 const COLUMNAS_PENDIENTE = 'id, estado, comprador_id, total, costo_envio, vence_en, efectivo_vence_en, mp_payment_id, mp_preference_id, mp_user_id_cobro'
 
-// Quién es la cuenta que acaba de conectarse: { id, nickname }, o null si
-// MercadoPago no responde como se espera. Mejor esfuerzo: nunca lanza, y nunca
-// devuelve ni guarda el mail de la cuenta (la respuesta de MercadoPago lo trae,
-// pero acá no se lee).
+// Quién es la cuenta que acaba de conectarse: { id, nickname, titular }, o
+// null si MercadoPago no responde como se espera. Mejor esfuerzo: nunca lanza,
+// y nunca devuelve ni guarda el mail de la cuenta (la respuesta de MercadoPago
+// lo trae, pero acá no se lee).
+//
+// titular (067): solo el documento, { identification, company }, para
+// compararlo con el CUIT de la tienda (src/lib/identidadMp.js).
 export async function leerCuentaDeMp(accessToken) {
   try {
     const res = await fetch('https://api.mercadopago.com/users/me', {
@@ -43,7 +46,13 @@ export async function leerCuentaDeMp(accessToken) {
     const id = datos?.id === undefined || datos?.id === null ? '' : String(datos.id).trim()
     if (!id) return null
     const nickname = typeof datos.nickname === 'string' && datos.nickname.trim() ? datos.nickname.trim().slice(0, 80) : null
-    return { id, nickname }
+    const titular = {
+      identification: datos.identification && typeof datos.identification === 'object'
+        ? { type: datos.identification.type ?? null, number: datos.identification.number ?? null } : null,
+      company: datos.company && typeof datos.company === 'object'
+        ? { identification: datos.company.identification ?? null, corporate_name: datos.company.corporate_name ?? null } : null,
+    }
+    return { id, nickname, titular }
   } catch (err) {
     console.warn(`Cuenta de MercadoPago: no se pudo leer /users/me — ${err?.message || err}`)
     return null

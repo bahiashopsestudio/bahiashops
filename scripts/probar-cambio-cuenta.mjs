@@ -95,6 +95,8 @@ function escenario(opciones = {}) {
     const q = {
       select(c) { if (op === 'select') columnas = String(c).split(',').map((x) => x.trim()); return q },
       eq() { return q },
+      is() { return q },
+      insert(p) { op = 'insert'; payload = p; if (nombre === 'vendedores_cuentas_mp') e.historialMp = [...(e.historialMp || []), p]; return q },
       in(_, valores) { ids = valores; return q },
       not() { return q },
       upsert(p) { op = 'upsert'; payload = p; return q },
@@ -220,8 +222,12 @@ const pedirCallback = ({ enUrl = ESTADO, enCookie = ESTADO } = {}) => rutas.call
   cookies: { get: (n) => (n === 'mp_oauth_state' && enCookie !== null ? { value: enCookie } : undefined) },
 })
 const todoElTexto = (e) => e.mails.map((m) => `${m.asunto} ${m.html} ${m.texto}`).join(' ')
-const mailAlVendedor = (e) => e.mails.find((m) => m.para === EMAIL_VENDEDOR)
-const mailsACompradores = (e) => e.mails.filter((m) => m.para !== EMAIL_VENDEDOR && m.para !== 'notificaciones@bahiashops.com.ar')
+// Desde el 15/11 (mail de contacto confirmado, 056) los avisos de seguridad de
+// la tienda van a una LISTA: el mail de la cuenta y, si está confirmado, el de
+// contacto. `para` puede ser un texto o una lista.
+const destinatarios = (m) => [].concat(m.para ?? [])
+const mailAlVendedor = (e) => e.mails.find((m) => destinatarios(m).includes(EMAIL_VENDEDOR))
+const mailsACompradores = (e) => e.mails.filter((m) => !destinatarios(m).includes(EMAIL_VENDEDOR) && !destinatarios(m).includes('notificaciones@bahiashops.com.ar'))
 const estadoDe = (e, id) => e.pedidos.find((p) => p.id === id)
 
 console.log('1. Primera conexión')
