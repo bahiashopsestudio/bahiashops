@@ -273,10 +273,15 @@ const CAMPOS_DE_CONTACTO = ['comprador_nombre', 'comprador_apellido', 'comprador
 // si se pagó y con esos campos en null si no, más `datos_de_contacto`
 // ('visibles' u 'ocultos') para que la pantalla elija el texto. Una copia: no
 // toca el original.
-export function pedidoParaLaTienda(pedido) {
+//
+// Si quien compró cerró su cuenta, sus datos se conservan en la base (058)
+// pero la tienda ya no los recibe: los campos van en null y la pantalla
+// muestra «Cuenta eliminada» (comprador_eliminado). datos_de_contacto sigue
+// diciendo si se pagó, para que la pantalla no muestre el texto de "sin pagar".
+export function pedidoParaLaTienda(pedido, { compradorEliminado = false } = {}) {
   const visibles = pedidoTuvoPago(pedido)
   const copia = { ...pedido, datos_de_contacto: visibles ? 'visibles' : 'ocultos' }
-  if (!visibles) {
+  if (!visibles || compradorEliminado) {
     for (const campo of CAMPOS_DE_CONTACTO) copia[campo] = null
   }
   return copia

@@ -167,8 +167,10 @@ export async function GET() {
     if (errorApodos) {
       console.error('No se pudieron leer los apodos de los compradores', vendedor.id, errorApodos.message);
     }
+    // Una cuenta cerrada conserva sus datos en la base (058), pero la tienda ya
+    // no ve ni su apodo.
     for (const c of compradores || []) {
-      apodos.set(c.id, c.nombre_usuario || null);
+      apodos.set(c.id, c.cerrada_en ? null : (c.nombre_usuario || null));
       if (c.cerrada_en) eliminados.add(c.id);
     }
   }
@@ -185,7 +187,7 @@ export async function GET() {
     // puede: le falta mp_payment_id; ver pestanaEnElPanel).
     const { comprador_id, mp_payment_id, ...pedido } = venta;
     return {
-      ...pedidoParaLaTienda({ ...pedido, ...(contactos.get(pedido.id) || {}) }),
+      ...pedidoParaLaTienda({ ...pedido, ...(contactos.get(pedido.id) || {}) }, { compradorEliminado: eliminados.has(comprador_id) }),
       pestana: pestanaDePedido(venta, ahoraMs),
       comprador_apodo: apodos.get(comprador_id) || null,
       comprador_eliminado: eliminados.has(comprador_id),

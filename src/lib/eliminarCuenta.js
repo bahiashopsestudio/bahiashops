@@ -4,19 +4,18 @@
 // el admin (/api/admin/cuentas). Todo corre en el servidor con service_role.
 //
 // Qué hace cada parte:
-//   · La base decide y borra: rpc_evaluar_eliminar_cuenta (solo lee) y
-//     rpc_cerrar_cuenta (todo o nada, en una transacción). Migraciones 016 y
-//     031. Si la persona tiene una tienda pausada, la base la cierra (si tiene
-//     pedidos) o la borra (si no) en la misma transacción.
-//   · Este archivo agrega lo que la base no puede hacer: borrar de Storage los
-//     archivos de esa tienda (src/lib/storageTienda.js).
+//   · La base decide y cierra: rpc_evaluar_eliminar_cuenta (solo lee) y
+//     rpc_cerrar_cuenta (todo o nada, en una transacción). Migraciones 016,
+//     031 y 058. Desde la 058 no se borra nada: la cuenta se cierra (no se ve,
+//     no puede entrar) y sus datos se conservan. Si la persona tiene una
+//     tienda pausada, se cierra en la misma transacción, con sus archivos de
+//     Storage intactos.
 //
 // Ya no se le pregunta nada a MercadoPago (antes se buscaban pagos de los
 // pedidos "abandonados" y se vencían sus links): los links vencen solos, y un
 // pago que llegue sobre un pedido cancelado no lo revive (el webhook avisa
 // adentro). La base cancela los pendientes directamente.
 
-import { limpiarStorageTienda } from '@/lib/storageTienda'
 import { cancelarSuscripcionesVivas } from '@/lib/suscripcionesServidor'
 
 // Si la suscripción al plan no se puede cancelar en Mercado Pago, no se
@@ -111,14 +110,13 @@ export async function evaluarCuenta(admin, userId) {
 // Elimina la cuenta. La base repite todas las verificaciones adentro de la
 // transacción: lo que dijo el precheck pudo cambiar.
 //
-// Devuelve { ok: true, resultado: 'borrada' | 'anonimizada' | 'ya_cerrada',
-//            emails, nombre, tienda }
+// Devuelve { ok: true, resultado: 'cerrada' | 'ya_cerrada', emails, nombre, tienda }
 //      o { ok: false, status, error?, evaluacion? }:
 //   409 + evaluacion: algo lo impide (la pantalla muestra los motivos)
 //   500: error inesperado
 //
-// tienda: { id, nombre, accion: 'cerrada' | 'borrada' } si tenía una (el
-// nombre es el de antes de cerrarla, para el mail), o null.
+// tienda: { id, nombre, accion: 'cerrada' } si tenía una (el nombre, para el
+// mail), o null.
 export async function eliminarCuenta(admin, userId) {
   // La suscripción al plan de su tienda (048) se cancela primero en Mercado
   // Pago, y solo si la base va a dejar eliminar la cuenta: si algo lo impide,
@@ -157,10 +155,6 @@ export async function eliminarCuenta(admin, userId) {
 
   const tienda = data.tienda && typeof data.tienda === 'object' ? data.tienda : null
 
-  // La cuenta ya está eliminada: limpiar Storage es lo que sigue, y no puede
-  // deshacer nada (limpiarStorageTienda nunca lanza).
-  if (tienda) await limpiarStorageTienda(admin, tienda)
-
   console.log(`Eliminar cuenta ${userId}: ${data.resultado}${tienda ? ` (tienda ${tienda.id} ${tienda.accion})` : ''}.`)
   return {
     ok: true,
@@ -194,7 +188,9 @@ export async function buscarCuentaPorMail(admin, email) {
   const sinComodines = texto.replace(/[\\%_]/g, (c) => `\\${c}`)
   const { data, error } = await admin
     .from('usuarios').select('id, email, nombre_usuario, cerrada_en')
-    .ilike('email', sinComodines).limit(1)
+    // Desde la 058 el mismo mail puede estar en una cuenta cerrada y en una
+    // nueva: primero la abierta.
+    .ilike('email', sinComodines).order('cerrada_en', { ascending: false, nullsFirst: true }).limit(1)
 
   if (error) {
     console.error('Eliminar cuenta (admin): no se pudo buscar por mail —', error.message)

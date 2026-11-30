@@ -1,8 +1,8 @@
 // «No quiero aceptar: borrar mi cuenta», en la bienvenida.
 //
-// Borra del todo una cuenta recién creada que no aceptó los Términos: la
-// fila de usuarios y también auth.users (privado.cerrar_cuenta, camino 1:
-// sin pedidos ni tienda). Usa la misma baja que «Eliminar mi cuenta»
+// Cierra una cuenta recién creada que no aceptó los Términos (desde la 058 no
+// se borra: se cierra y sus datos se conservan; puede volver a registrarse
+// con el mismo mail). Usa la misma baja que «Eliminar mi cuenta»
 // (lib/eliminarCuenta.js), sin pedir que escriba ELIMINAR y sin mail.
 //
 // Solo para cuentas que todavía están en la bienvenida: sin bienvenida vista,
@@ -67,9 +67,9 @@ export async function POST() {
     if (resultado.status === 409) return NextResponse.json({ error: CUENTA_EN_USO }, { status: 409 });
     return NextResponse.json({ error: resultado.mensaje || ERROR }, { status: 500 });
   }
-  if (resultado.resultado !== 'borrada') {
+  if (resultado.resultado !== 'cerrada') {
     // No debería pasar con las verificaciones de arriba: queda en los logs.
-    console.error(`Rechazar condiciones ${user.id}: se esperaba un borrado completo y fue "${resultado.resultado}".`);
+    console.error(`Rechazar condiciones ${user.id}: se esperaba un cierre y fue "${resultado.resultado}".`);
   }
 
   await cerrarSesionSinTrabar(supabase, user.id);

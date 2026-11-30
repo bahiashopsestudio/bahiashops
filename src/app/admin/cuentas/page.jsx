@@ -126,14 +126,10 @@ export default function AdminCuentasPage() {
         setConfirmando(false)
         setResultado(null)
         setEmail('')
-        const tienda = data.tienda
-          ? (data.tienda.accion === 'cerrada' ? ' Su tienda quedó cerrada (tenía pedidos).' : ' Su tienda se borró.')
-          : ''
-        setAviso((data.resultado === 'borrada'
-          ? 'Cuenta eliminada: se borró por completo.'
-          : data.resultado === 'ya_cerrada'
-            ? 'Esa cuenta ya estaba eliminada.'
-            : 'Cuenta eliminada: quedó anónima porque tenía pedidos (o una tienda cerrada).') + tienda)
+        const tienda = data.tienda ? ' Su tienda quedó cerrada.' : ''
+        setAviso((data.resultado === 'ya_cerrada'
+          ? 'Esa cuenta ya estaba eliminada.'
+          : 'Cuenta cerrada: ya no puede entrar ni se ve en el sitio. Sus datos quedan guardados.') + tienda)
       } else if (res.status === 409) {
         // Algo cambió desde la búsqueda: se vuelve a mostrar el resultado.
         setConfirmando(false)
