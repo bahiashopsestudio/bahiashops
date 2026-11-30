@@ -77,7 +77,8 @@
     "probar:061": "node scripts/probar-061.mjs",
     "probar:063": "node scripts/probar-063.mjs",
     "probar:064": "node scripts/probar-064.mjs",
-    "probar:067": "node scripts/probar-067.mjs"
+    "probar:067": "node scripts/probar-067.mjs",
+    "probar:068": "node scripts/probar-068.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

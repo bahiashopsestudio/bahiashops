@@ -15,14 +15,17 @@ export async function GET() {
   const admin = getServiceRoleClient();
   const { data, error } = await admin
     .from('servicios_interesados')
-    .select('id, email, rubro, creado_en')
-    .order('creado_en', { ascending: false });
+    .select('id, email, rubro, creado_en, reanotado_en, descartado_antes_en')
+    // Las descartadas (068) siguen guardadas, pero no se muestran ni se cuentan.
+    .is('descartado_en', null);
 
   if (error) {
     console.error('[admin-servicios/listar]', error.message);
     return NextResponse.json({ error: 'No pudimos cargar las anotaciones.' }, { status: 500 });
   }
 
-  const anotaciones = data || [];
+  // La más nueva arriba: la que se volvió a anotar cuenta desde que se reanotó.
+  const cuando = (a) => Date.parse(a.reanotado_en || a.creado_en) || 0;
+  const anotaciones = (data || []).sort((a, b) => cuando(b) - cuando(a));
   return NextResponse.json({ anotaciones, por_rubro: contarPorRubro(anotaciones) });
 }

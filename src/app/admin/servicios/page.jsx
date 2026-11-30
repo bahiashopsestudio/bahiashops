@@ -2,8 +2,8 @@
 
 // Quienes se anotaron en /servicios para sumarse cuando abra la sección: el
 // conteo por rubro (para saber por dónde empezar) y la lista, con la más nueva
-// arriba. Se borra una anotación cuando la persona lo pide; también se borra
-// sola si elimina la cuenta con ese email (migración 053).
+// arriba. Cuando la persona pide que no la contacten, la anotación se
+// descarta: deja de aparecer acá, pero queda guardada (068).
 
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -87,9 +87,9 @@ export default function ServiciosAnotadosPage() {
       const res = await fetch(`/api/admin/servicios/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error();
       setAnotaciones((lista) => lista.filter((a) => a.id !== id));
-      avisar('Anotación borrada.');
+      avisar('Anotación descartada: ya no aparece en la lista, pero queda guardada.');
     } catch {
-      avisar('No pudimos borrar la anotación.');
+      avisar('No pudimos descartar la anotación.');
     }
     setConfirmando(null);
     setBorrando(null);
@@ -196,16 +196,25 @@ export default function ServiciosAnotadosPage() {
                     const celda = { padding: '12px 16px', borderBottom: ultima ? 'none' : `1px solid ${LINEA}`, verticalAlign: 'middle' };
                     return (
                       <tr key={a.id}>
-                        <td className="break-all" style={celda}>{a.email}</td>
+                        <td className="break-all" style={celda}>
+                          {a.email}
+                          {a.descartado_antes_en && (
+                            <span className="block text-[11px]" style={{ color: '#8a3410' }}>
+                              Se volvió a anotar · descartada antes el {FECHA.format(new Date(a.descartado_antes_en))}
+                            </span>
+                          )}
+                        </td>
                         <td className="break-words" style={celda}>{a.rubro}</td>
-                        <td className="whitespace-nowrap" style={{ ...celda, color: SUAVE, fontVariantNumeric: 'tabular-nums' }}>{FECHA.format(new Date(a.creado_en))}</td>
+                        <td className="whitespace-nowrap" style={{ ...celda, color: SUAVE, fontVariantNumeric: 'tabular-nums' }}>
+                          {FECHA.format(new Date(a.reanotado_en || a.creado_en))}
+                        </td>
                         <td className="text-right whitespace-nowrap" style={celda}>
                           {confirmando === a.id ? (
                             <span className="inline-flex items-center gap-2.5" style={{ fontSize: '12.5px' }}>
-                              ¿Borrar?
+                              ¿Descartar?
                               <button type="button" disabled={borrando === a.id} onClick={() => borrar(a.id)}
                                 style={{ ...estiloBotonTexto, color: ROJO, fontWeight: 600 }}>
-                                {borrando === a.id ? 'Borrando…' : 'Sí, borrar'}
+                                {borrando === a.id ? 'Descartando…' : 'Sí, descartar'}
                               </button>
                               <span style={{ color: TENUE }}>·</span>
                               <button type="button" disabled={borrando === a.id} onClick={() => setConfirmando(null)}
@@ -215,7 +224,7 @@ export default function ServiciosAnotadosPage() {
                             </span>
                           ) : (
                             <button type="button" onClick={() => setConfirmando(a.id)} style={{ ...estiloBotonTexto, color: SUAVE }}>
-                              Borrar
+                              Descartar
                             </button>
                           )}
                         </td>

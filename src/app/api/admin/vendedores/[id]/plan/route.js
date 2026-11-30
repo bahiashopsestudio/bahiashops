@@ -34,6 +34,7 @@ import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin'
 import { ESTADOS_A_LA_VISTA, sePausarianAlBajar, validarEspecial } from '@/lib/planes'
 import { cambiarMontoMp } from '@/lib/mercadopago/suscripciones'
 import { suscripcionViva } from '@/lib/suscripcionesServidor'
+import { registrarAccionAdmin } from '@/lib/registroAdmin'
 
 const NO_SE_PUDO = 'No pudimos guardar el plan. Probá de nuevo.'
 
@@ -196,11 +197,17 @@ export async function DELETE(_request, { params }) {
     console.log(`[admin-plan] admin ${adminUser.id}: suscripción ${sus.id} de la tienda ${vendedorId} pasó de $${sus.monto} a $${precioBasico}.`)
   }
 
+  // La fila se copia a privado.vendedor_planes_historial antes de borrarse
+  // (disparador de la 068), y la acción queda en el registro del admin.
   const { error } = await admin.from('vendedor_planes').delete().eq('vendedor_id', vendedorId)
   if (error) {
     console.error('[admin-plan/quitar]', vendedorId, error.message)
     return NextResponse.json({ error: 'No pudimos quitar las condiciones. Probá de nuevo.' }, { status: 500 })
   }
+  await registrarAccionAdmin(admin, {
+    adminId: adminUser.id, accion: 'quitar_plan_especial', objetoTipo: 'vendedor', objetoId: vendedorId,
+    detalle: { plan: especial.data ?? null },
+  })
 
   let pausados = 0
   if (pago) {

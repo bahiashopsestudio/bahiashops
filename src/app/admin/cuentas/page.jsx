@@ -24,6 +24,63 @@ const TEXTO_MOTIVO = {
   ES_ADMIN: () => 'Es una cuenta de administración: primero hay que quitarle el permiso.',
 }
 
+// El DNI de la cuenta (064), completo, y cambiarlo con motivo (068). El DNI de
+// antes queda en el registro de acciones del admin.
+function DniDeLaCuenta({ cuentaId, dni, onCambio }) {
+  const [abierto, setAbierto] = useState(false)
+  const [nuevo, setNuevo] = useState(dni || '')
+  const [motivo, setMotivo] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const texto = { fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '13px', color: 'rgba(10,10,10,0.5)', margin: '4px 0 0' }
+  const campo = { border: '1px solid rgba(10,10,10,0.2)', borderRadius: '6px', padding: '8px 10px', fontSize: '13px' }
+
+  async function guardar() {
+    setGuardando(true)
+    setError('')
+    const res = await fetch(`/api/admin/cuentas/${cuentaId}/dni`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dni: nuevo.replace(/\D/g, ''), motivo }),
+    })
+    const datos = await res.json().catch(() => ({}))
+    if (res.ok) { onCambio(nuevo.replace(/\D/g, '')); setAbierto(false); setMotivo('') }
+    else setError(datos.error || 'No se pudo guardar el DNI.')
+    setGuardando(false)
+  }
+
+  return (
+    <div>
+      <p style={texto}>
+        DNI: {dni || 'sin cargar'}{' · '}
+        {!abierto && (
+          <button type="button" onClick={() => setAbierto(true)} className="underline underline-offset-2 cursor-pointer" style={{ color: '#0a0a0a' }}>
+            {dni ? 'cambiar' : 'cargar'}
+          </button>
+        )}
+      </p>
+      {abierto && (
+        <div className="flex flex-col" style={{ gap: '8px', marginTop: '10px' }}>
+          <input type="text" inputMode="numeric" placeholder="DNI sin puntos" value={nuevo} maxLength={10}
+            onChange={(e) => setNuevo(e.target.value.replace(/\D/g, ''))} style={campo} />
+          <input type="text" placeholder="Motivo (queda en el registro)" value={motivo} maxLength={300}
+            onChange={(e) => setMotivo(e.target.value)} style={campo} />
+          {error && <p style={{ ...texto, color: ROJO }}>{error}</p>}
+          <div className="flex" style={{ gap: '8px' }}>
+            <button type="button" onClick={guardar} disabled={guardando}
+              className="px-4 py-2 rounded-lg text-white text-sm" style={{ backgroundColor: '#0a0a0a', cursor: guardando ? 'wait' : 'pointer' }}>
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+            <button type="button" onClick={() => setAbierto(false)} disabled={guardando}
+              className="px-4 py-2 rounded-lg text-sm border border-[#0a0a0a]/20 cursor-pointer">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ModalEliminar({ cuenta, procesando, error, onCancelar, onConfirmar }) {
   return (
     <div
@@ -233,6 +290,12 @@ export default function AdminCuentasPage() {
                 <p style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '13px', color: 'rgba(10,10,10,0.5)', margin: '4px 0 0' }}>
                   Apodo: {resultado.apodo || 'sin apodo'} · {resultado.eliminada ? 'Ya eliminada' : 'Activa'}
                 </p>
+                <DniDeLaCuenta
+                  key={resultado.id}
+                  cuentaId={resultado.id}
+                  dni={resultado.dni}
+                  onCambio={(dni) => setResultado((r) => ({ ...r, dni }))}
+                />
 
                 {resultado.eliminada ? (
                   <p style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 300, fontSize: '13px', color: 'rgba(10,10,10,0.5)', marginTop: '16px' }}>

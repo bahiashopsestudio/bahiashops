@@ -30,7 +30,12 @@ export async function GET(request) {
   }
 
   const { id, email: mail, nombre_usuario, cerrada_en } = busqueda.cuenta;
-  const base = { encontrada: true, id, email: mail, apodo: nombre_usuario || null, eliminada: !!cerrada_en };
+  // El DNI (064), completo: esto es solo para el admin (068: se puede cambiar
+  // desde acá, con motivo).
+  const { data: privado, error: errorDni } = await admin
+    .from('usuarios_privado').select('dni').eq('usuario_id', id).maybeSingle();
+  if (errorDni) console.error('[admin-cuentas/dni]', id, errorDni.message);
+  const base = { encontrada: true, id, email: mail, apodo: nombre_usuario || null, eliminada: !!cerrada_en, dni: privado?.dni || null };
 
   if (cerrada_en) {
     return NextResponse.json({ ...base, puede: false, motivos: [], numeros: null });

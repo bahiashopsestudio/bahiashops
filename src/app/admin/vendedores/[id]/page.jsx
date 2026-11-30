@@ -8,6 +8,8 @@ import Navbar from '@/components/Navbar'
 import ComisionEspecial from './ComisionEspecial'
 import PlanEspecial from './PlanEspecial'
 import SuscripcionTienda from './SuscripcionTienda'
+import TiendaDePrueba from './TiendaDePrueba'
+import CuitAdmin from './CuitAdmin'
 import { etiquetaMetodo } from '@/lib/metodosEntrega'
 
 const ESTADOS = {
@@ -160,6 +162,8 @@ export default function AdminVendedorDetallePage() {
   const [cargando, setCargando] = useState(true)
   const [vendedor, setVendedor] = useState(null)
   const [productos, setProductos] = useState([])
+  // Si «Borrar tienda de prueba» está encendido (068).
+  const [borradoPruebaActivo, setBorradoPruebaActivo] = useState(false)
   const [error, setError] = useState('')
   const [procesando, setProcesando] = useState(false)
   const [pidiendoCambios, setPidiendoCambios] = useState(false)
@@ -183,6 +187,7 @@ export default function AdminVendedorDetallePage() {
       if (res.ok) {
         setVendedor(data.vendedor)
         setProductos(data.productos || [])
+        setBorradoPruebaActivo(!!data.borrado_prueba_activo)
       } else {
         setError(data.error || 'No se pudo cargar el vendedor.')
       }
@@ -469,6 +474,22 @@ export default function AdminVendedorDetallePage() {
 
             <Seccion titulo="Cuentas de Mercado Pago (historial)">
               <HistorialMp filas={vendedor.vendedores_cuentas_mp} />
+            </Seccion>
+
+            <Seccion titulo="CUIT (solo admin)">
+              <CuitAdmin
+                vendedorId={vendedor.id}
+                privado={vendedor.vendedores_privado}
+                onCambio={(cambios) => setVendedor((v) => ({ ...v, vendedores_privado: { ...(v.vendedores_privado || {}), ...cambios } }))}
+              />
+            </Seccion>
+
+            <Seccion titulo="Tienda de prueba">
+              <TiendaDePrueba
+                vendedor={vendedor}
+                borradoActivo={borradoPruebaActivo}
+                onCambio={(cambios) => setVendedor((v) => ({ ...v, ...cambios }))}
+              />
             </Seccion>
 
             <Seccion titulo="Contacto">

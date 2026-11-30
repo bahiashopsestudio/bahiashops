@@ -215,7 +215,21 @@ export async function PUT(request, { params }) {
 // tienda real se la cierra eliminando la cuenta (y antes pausándola).
 //
 // La base lo hace en una transacción (privado.borrar_tienda_de_prueba,
-// migración 031). Storage va después: si falla, queda en el log.
+// migraciones 031 y 068). Storage va después: si falla, queda en el log.
+//
+// Candado (068): solo una tienda que el admin marcó como de prueba, y solo
+// mientras el interruptor privado.ajustes.borrar_tiendas_de_prueba esté
+// encendido. Puede tener ventas pagadas. El borrado queda en el registro de
+// acciones del admin (lo anota la base, en la misma transacción). Se revisa
+// ANTES de cancelar la suscripción: una tienda que no se puede borrar no
+// pierde su suscripción.
+const MENSAJES_BORRAR = {
+  apagado: 'El borrado de tiendas de prueba está apagado.',
+  no_marcada: 'Solo se pueden borrar las tiendas marcadas como de prueba.',
+  no_existe: 'No existe esa tienda.',
+  falta_admin: 'Falta el admin que borra.',
+};
+
 export async function DELETE(request, { params }) {
   const admin_user = await verificarAdmin();
   if (!admin_user) {
@@ -232,7 +246,7 @@ export async function DELETE(request, { params }) {
 
   const { data: existe, error: errorLectura } = await admin
     .from('vendedores')
-    .select('id')
+    .select('id, prueba_marcada_en')
     .eq('id', vendedorId)
     .maybeSingle();
   if (errorLectura) {
@@ -242,6 +256,13 @@ export async function DELETE(request, { params }) {
   if (!existe) {
     return NextResponse.json({ error: 'No existe esa tienda.' }, { status: 404 });
   }
+  const { data: activo, error: errorActivo } = await admin.rpc('rpc_borrar_tiendas_de_prueba_activo');
+  if (errorActivo) {
+    console.error('Borrar tienda de prueba: no se pudo leer el interruptor', errorActivo.message);
+    return NextResponse.json({ error: 'No se pudo borrar la tienda.' }, { status: 500 });
+  }
+  if (!activo) return NextResponse.json({ error: MENSAJES_BORRAR.apagado, motivo: 'apagado' }, { status: 409 });
+  if (!existe.prueba_marcada_en) return NextResponse.json({ error: MENSAJES_BORRAR.no_marcada, motivo: 'no_marcada' }, { status: 409 });
 
   // Primero se cancela en Mercado Pago la suscripción al plan, si tiene (048):
   // si no se puede, no se borra (la base también lo frena, BS423).
@@ -250,13 +271,14 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ error: 'No se pudo cancelar la suscripción de la tienda en Mercado Pago: no se borró nada.' }, { status: 502 });
   }
 
-  const { data, error } = await admin.rpc('rpc_borrar_tienda_de_prueba', { p_vendedor_id: vendedorId });
+  const { data, error } = await admin.rpc('rpc_borrar_tienda_de_prueba', { p_vendedor_id: vendedorId, p_admin_id: admin_user.id });
   if (error || !data || typeof data !== 'object') {
     console.error('Borrar tienda de prueba: la transacción falló', vendedorId, error?.message || 'respuesta vacía');
     return NextResponse.json({ error: 'No se pudo borrar la tienda.' }, { status: 500 });
   }
   if (data.ok === false) {
-    return NextResponse.json({ error: 'No existe esa tienda.' }, { status: 404 });
+    const estado = data.motivo === 'no_existe' ? 404 : 409;
+    return NextResponse.json({ error: MENSAJES_BORRAR[data.motivo] || 'No se pudo borrar la tienda.', motivo: data.motivo }, { status: estado });
   }
 
   await limpiarStorageTienda(admin, { id: vendedorId, accion: 'borrada' });

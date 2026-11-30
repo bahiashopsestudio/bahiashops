@@ -11,6 +11,7 @@
 
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
+import { registrarAccionAdmin } from '@/lib/registroAdmin';
 
 const PENDIENTE = { comparacion: 'no_coincide' };
 
@@ -75,5 +76,8 @@ export async function POST(request) {
   }
   if (!data) return NextResponse.json({ error: 'Ya estaba revisada o no existe.' }, { status: 409 });
   console.log(`Revisar titular: fila ${id} revisada por ${adminUser.id}.`);
+  await registrarAccionAdmin(admin, {
+    adminId: adminUser.id, accion: 'revisar_titular', objetoTipo: 'vendedores_cuentas_mp', objetoId: id, detalle: { nota },
+  });
   return NextResponse.json({ ok: true });
 }

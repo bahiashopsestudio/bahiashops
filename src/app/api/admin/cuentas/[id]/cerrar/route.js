@@ -12,6 +12,7 @@
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
 import { eliminarCuenta, resumenDeEvaluacion } from '@/lib/eliminarCuenta';
+import { registrarAccionAdmin } from '@/lib/registroAdmin';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,7 +30,8 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: 'No podés eliminar tu propia cuenta desde acá.' }, { status: 403 });
   }
 
-  const resultado = await eliminarCuenta(getServiceRoleClient(), id);
+  const admin = getServiceRoleClient();
+  const resultado = await eliminarCuenta(admin, id);
 
   if (!resultado.ok) {
     if (resultado.status === 409) {
@@ -39,6 +41,12 @@ export async function POST(request, { params }) {
   }
 
   console.log(`Eliminar cuenta (admin ${admin_user.id}): ${id} -> ${resultado.resultado}`);
+  if (resultado.resultado !== 'ya_cerrada') {
+    await registrarAccionAdmin(admin, {
+      adminId: admin_user.id, accion: 'eliminar_cuenta', objetoTipo: 'usuario', objetoId: id,
+      detalle: { tienda: resultado.tienda ? { id: resultado.tienda.id, accion: resultado.tienda.accion } : null },
+    });
+  }
   return NextResponse.json({
     ok: true,
     resultado: resultado.resultado,

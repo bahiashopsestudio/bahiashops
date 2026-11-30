@@ -51,5 +51,9 @@ export async function GET(request, { params }) {
     .order('creado_en', { ascending: false });
   if (errorProductos) console.error('[admin-vendedor-detalle/productos]', errorProductos.message);
 
-  return NextResponse.json({ vendedor, productos: productos || [] });
+  // Si «Borrar tienda de prueba» está encendido (068), para mostrar o no el botón.
+  const { data: borradoActivo, error: errorActivo } = await admin.rpc('rpc_borrar_tiendas_de_prueba_activo');
+  if (errorActivo) console.error('[admin-vendedor-detalle/borrado-activo]', errorActivo.message);
+
+  return NextResponse.json({ vendedor, productos: productos || [], borrado_prueba_activo: !!borradoActivo });
 }
