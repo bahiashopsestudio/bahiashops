@@ -418,6 +418,25 @@ export async function POST(request) {
     );
   }
 
+  // El DNI de quien compra (064): se pide en la primera compra y se copia al
+  // pedido. Sin DNI no hay pedido; si no se puede leer, tampoco.
+  const { data: privadoCuenta, error: errorDniCuenta } = await admin
+    .from('usuarios_privado')
+    .select('dni')
+    .eq('usuario_id', user.id)
+    .maybeSingle();
+  if (errorDniCuenta) {
+    console.error('[crear-pedido/dni]', user.id, errorDniCuenta.message);
+    return NextResponse.json({ error: 'No se pudo crear el pedido. Probá de nuevo.' }, { status: 500 });
+  }
+  const dniComprador = privadoCuenta?.dni || null;
+  if (!dniComprador) {
+    return NextResponse.json(
+      { codigo: 'faltan_datos', falta_dni: true, error: 'Para comprar necesitamos tu DNI.' },
+      { status: 400 }
+    );
+  }
+
   // Sin la aceptación de los Términos vigentes (migración 054,
   // src/legal/versiones.js) no se crea el pedido, igual que sin teléfono. El
   // checkout vuelve al paso 1 con la casilla. Si no se puede leer, tampoco.
@@ -472,11 +491,12 @@ export async function POST(request) {
     console.warn(`Tienda ${vendedorId}: la cuenta de MercadoPago no tiene mp_user_id; el pedido se crea sin saber qué cuenta lo cobra.`);
   }
 
-  // La dirección privada de la tienda, para congelarla en el pedido (061). Si
-  // no se puede leer, el pedido se crea igual, sin ella.
+  // La dirección privada y el CUIT de la tienda, para congelarlos en el pedido
+  // (061, 064). Si no se pueden leer, el pedido se crea igual, sin ellos (las
+  // tiendas de antes de la 064 no tienen CUIT).
   const { data: privadoTienda, error: errorPrivadoTienda } = await admin
     .from('vendedores_privado')
-    .select('direccion')
+    .select('direccion, cuit')
     .eq('vendedor_id', vendedorId)
     .maybeSingle();
   if (errorPrivadoTienda) console.error('[crear-pedido/direccion-tienda]', vendedorId, errorPrivadoTienda.message);
@@ -570,6 +590,8 @@ export async function POST(request) {
       vendedor_email_contacto: vendedor.email_contacto || null,
       vendedor_telefono: vendedor.telefono_contacto || null,
       vendedor_direccion: direccionPrivadaTienda,
+      comprador_dni: dniComprador,
+      vendedor_cuit: privadoTienda?.cuit || null,
     });
 
   if (errorPrivado) {

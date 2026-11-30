@@ -425,7 +425,7 @@ export default function AdminVendedorDetallePage() {
               <Dato etiqueta="Categoría">{vendedor.categorias?.nombre}</Dato>
               <Dato etiqueta="Descripción corta">{vendedor.descripcion_corta}</Dato>
               <Dato etiqueta="Descripción larga">{vendedor.descripcion_larga}</Dato>
-              <Dato etiqueta="CUIT">{vendedor.cuit}</Dato>
+              <Dato etiqueta="CUIT (privado)">{vendedor.vendedores_privado?.cuit || 'Sin cargar'}</Dato>
             </Seccion>
 
             <Seccion titulo="Contacto">

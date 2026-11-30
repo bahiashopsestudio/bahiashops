@@ -81,6 +81,8 @@ export default function MisDatosVendedorPage() {
   // No se pudo leer el contacto guardado. Mientras tanto, guardar no lo toca:
   // los campos vacíos no pueden borrar lo que el vendedor ya tenía cargado.
   const [errorContacto, setErrorContacto] = useState(false)
+  // El CUIT (064), enmascarado y de solo lectura: lo cambia el admin.
+  const [cuitMascara, setCuitMascara] = useState(null)
   // El mail de contacto que tiene guardado la tienda, y si está confirmado
   // (migración 056). Un mail nuevo no lo reemplaza hasta confirmarlo.
   const [emailGuardado, setEmailGuardado] = useState({ email: null, confirmado: false })
@@ -135,6 +137,7 @@ export default function MisDatosVendedorPage() {
         if (!res.ok) throw new Error('respuesta ' + res.status)
         const privados = await res.json()
         setWhatsapp(quitarPrefijo(privados.telefono_contacto))
+        setCuitMascara(privados.cuit_enmascarado || null)
         setUsarOtroEmail(Boolean(privados.email_contacto))
         setEmailContacto(privados.email_contacto || '')
         setEmailGuardado({ email: privados.email_contacto || null, confirmado: !!privados.email_contacto_confirmado })
@@ -485,6 +488,12 @@ export default function MisDatosVendedorPage() {
                 && normalizarEmail(emailContacto) === normalizarEmail(emailGuardado.email) && (
                 <p className="m-0 -mt-3 text-[13px] text-amber-800">
                   Este mail todavía no está confirmado: mientras tanto, los avisos llegan al mail de tu cuenta. Tocá «Enviar código» para confirmarlo.
+                </p>
+              )}
+
+              {cuitMascara && (
+                <p className="m-0 text-sm text-[#0a0a0a]/60 font-light">
+                  CUIT {cuitMascara} · no se muestra en la tienda. Para cambiarlo, escribinos a hola@bahiashops.com.ar.
                 </p>
               )}
 

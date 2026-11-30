@@ -10,6 +10,7 @@ import ModalContacto from '@/components/ModalContacto'
 import { useCasillaCondiciones, useCondicionesDeLaCuenta, registrarAceptacion } from '@/components/CasillaCondiciones'
 import BloqueEmailContacto from '@/components/BloqueEmailContacto'
 import { normalizarEmail } from '@/lib/emailContacto'
+import { cuitValido, dniValido, soloNumeros, cuitNoCoincideConDni, MENSAJES_CUIT, MENSAJES_DNI } from '@/lib/identidad'
 import { leerAltaGuardada, guardarAlta, borrarAltaGuardada, CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
@@ -59,6 +60,15 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const [usarOtroEmail, setUsarOtroEmail] = useState(false)
   const [modalCategoria, setModalCategoria] = useState(false)
   const [emailContacto, setEmailContacto] = useState('')
+
+  // CUIT de la tienda y, si la cuenta no lo tiene, DNI de la dueña (064). Se
+  // verifican al pasar del paso 1 y se guardan después del alta, por el
+  // servidor. El DNI no se guarda en el borrador del navegador.
+  const [cuit, setCuit] = useState('')
+  const [dni, setDni] = useState('')
+  const [tieneDniCuenta, setTieneDniCuenta] = useState(null)
+  const [erroresIdentidad, setErroresIdentidad] = useState({})
+  const [verificandoIdentidad, setVerificandoIdentidad] = useState(false)
 
   // Lo que armó el bloque de ubicación (paso 2). Se guarda después del alta,
   // por /api/vendedor/ubicacion: el navegador no escribe esas columnas.
@@ -167,6 +177,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const [emailConfirmado, setEmailConfirmado] = useState(null)
   const [avisoMail, setAvisoMail] = useState(false)
   const bloqueMail = useRef(null)
+  const bloqueIdentidad = useRef(null)
   const faltaConfirmarMail = usarOtroEmail && normalizarEmail(emailContacto) !== emailConfirmado
 
   // Lo completado se guarda en el navegador, por si la página se recarga (en
@@ -183,6 +194,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       setPlataformaSitio(g.plataformaSitio ?? ''); setSitioWeb(g.sitioWeb ?? '')
       setRedSecundariaTipo(g.redSecundariaTipo ?? ''); setRedSecundariaUrl(g.redSecundariaUrl ?? '')
       setWhatsapp(g.whatsapp ?? ''); setUsarOtroEmail(!!g.usarOtroEmail); setEmailContacto(g.emailContacto ?? '')
+      setCuit(g.cuit ?? '')
       setCategoriaId(g.categoriaId ?? ''); setSellosSeleccionados(Array.isArray(g.sellosSeleccionados) ? g.sellosSeleccionados : [])
       setAlimentosCamino(g.alimentosCamino ?? null)
       if (g.horarios) setHorarios(g.horarios)
@@ -201,12 +213,51 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
       redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
       sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
-      ubicacion, localidadElegida, paso,
+      ubicacion, localidadElegida, paso, cuit,
     })
   }, [recuperado, userId, nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
-    redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
+    redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId, cuit,
     sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
     ubicacion, localidadElegida, paso])
+
+  // ¿La cuenta ya tiene DNI? (064) Si no se puede saber, se pide: si ya lo
+  // tenía, el servidor no lo cambia.
+  useEffect(() => {
+    let vigente = true
+    fetch('/api/vendedor/identidad')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((datos) => { if (vigente) setTieneDniCuenta(!!datos?.tiene_dni) })
+      .catch(() => { if (vigente) setTieneDniCuenta(false) })
+    return () => { vigente = false }
+  }, [userId])
+
+  // Formato en el navegador y, si está bien, que no estén en uso (servidor).
+  async function verificarIdentidad() {
+    const errores = {}
+    if (!cuitValido(cuit)) errores.cuit = soloNumeros(cuit) ? MENSAJES_CUIT.invalido : 'Falta el CUIT.'
+    if (!tieneDniCuenta && !dniValido(dni)) errores.dni = soloNumeros(dni) ? MENSAJES_DNI.invalido : 'Falta tu DNI.'
+    if (Object.keys(errores).length > 0) { setErroresIdentidad(errores); return false }
+
+    setVerificandoIdentidad(true)
+    try {
+      const res = await fetch('/api/vendedor/identidad', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cuit: soloNumeros(cuit), dni: tieneDniCuenta ? undefined : soloNumeros(dni), soloVerificar: true }),
+      })
+      const datos = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setErroresIdentidad(datos.errores || { cuit: datos.error || 'No pudimos revisar el CUIT. Probá de nuevo.' })
+        return false
+      }
+      setErroresIdentidad({})
+      return true
+    } catch {
+      setErroresIdentidad({ cuit: 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.' })
+      return false
+    } finally {
+      setVerificandoIdentidad(false)
+    }
+  }
 
   useEffect(() => {
     async function cargarDatos() {
@@ -288,6 +339,11 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       bloqueMail.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
+    // CUIT (y DNI si falta): formato y que no estén en uso, antes de seguir.
+    if (paso === 1 && !(await verificarIdentidad())) {
+      bloqueIdentidad.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     if (paso < ULTIMO_PASO) { setError(null); setAvisoMail(false); setPaso((p) => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
 
     setError(null); setGuardando(true)
@@ -351,6 +407,20 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     const resultadoUbicacion = await guardarUbicacion(ubicacion)
     const falloUbicacion = resultadoUbicacion.ok ? null : resultadoUbicacion.error
 
+    // El CUIT (y el DNI si faltaba), por el servidor (064). Ya se verificaron
+    // al pasar del paso 1; si algo cambió en el medio, se avisa.
+    let falloIdentidad = null
+    try {
+      const res = await fetch('/api/vendedor/identidad', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cuit: soloNumeros(cuit), dni: tieneDniCuenta ? undefined : soloNumeros(dni) }),
+      })
+      const datos = await res.json().catch(() => ({}))
+      if (!res.ok) falloIdentidad = Object.values(datos.errores || {}).filter(Boolean).join(' ') || datos.error || 'error'
+    } catch {
+      falloIdentidad = 'no pudimos conectarnos'
+    }
+
     // Las formas de entrega, también por el servidor y después de la
     // ubicación: el envío de la tienda necesita el barrio ya guardado. Si
     // falla, la tienda queda sin formas de entrega y el panel se lo pide.
@@ -394,6 +464,9 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     }
     if (falloEntrega) {
       avisos.push(`No pudimos guardar cómo entregás (${falloEntrega}). Completalo desde Mi negocio → Cómo entregás.`)
+    }
+    if (falloIdentidad) {
+      avisos.push(`No pudimos guardar tu CUIT (${falloIdentidad}). Escribinos a hola@bahiashops.com.ar y lo cargamos.`)
     }
     if (falloCategoria) avisos.push(AVISO_CATEGORIA)
     if (avisos.length > 0) {
@@ -666,6 +739,37 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
             />
           </div>
 
+          {/* CUIT de la tienda y, si la cuenta no lo tiene, DNI (064) */}
+          <div ref={bloqueIdentidad} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm text-[#0a0a0a]/60 font-light">CUIT o CUIL *</span>
+              <input type="text" inputMode="numeric" placeholder="11 números, sin guiones" value={cuit} maxLength={13}
+                onChange={(e) => { setCuit(soloNumeros(e.target.value)); setErroresIdentidad((x) => ({ ...x, cuit: undefined })) }}
+                className={`${inputClasses} ${erroresIdentidad.cuit ? '!border-red-400' : ''}`} />
+              {erroresIdentidad.cuit && <span className="text-xs text-red-700">{erroresIdentidad.cuit}</span>}
+            </label>
+
+            {tieneDniCuenta === false && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm text-[#0a0a0a]/60 font-light">Tu DNI *</span>
+                <input type="text" inputMode="numeric" placeholder="Sin puntos" value={dni} maxLength={10} autoComplete="off"
+                  onChange={(e) => { setDni(soloNumeros(e.target.value)); setErroresIdentidad((x) => ({ ...x, dni: undefined })) }}
+                  className={`${inputClasses} ${erroresIdentidad.dni ? '!border-red-400' : ''}`} />
+                {erroresIdentidad.dni && <span className="text-xs text-red-700">{erroresIdentidad.dni}</span>}
+              </label>
+            )}
+
+            {cuitNoCoincideConDni(cuit, dni) && (
+              <span className="text-xs text-amber-800">
+                El CUIT no coincide con tu DNI. Si es el de otra persona o el de una empresa, está bien: seguí.
+              </span>
+            )}
+
+            <span className={ayudaClasses} style={fuenteAyuda}>
+              {tieneDniCuenta === false ? 'No se muestran en la tienda ni los ve quien compra' : 'No se muestra en la tienda ni lo ve quien compra'}: se guarda{tieneDniCuenta === false ? 'n' : ''} en privado solo como respaldo ante un reclamo o un problema.
+            </span>
+          </div>
+
           </>
           )}
         </>
@@ -760,7 +864,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
         </button>
 
         {/* En el paso 1, apagado (pero tocable) mientras falte confirmar el mail. */}
-        <button type="submit" disabled={guardando}
+        <button type="submit" disabled={guardando || verificandoIdentidad}
           aria-disabled={(paso === 1 && faltaConfirmarMail) || undefined}
           className={`px-6 py-2.5 ${guardando || (paso === 1 && faltaConfirmarMail) ? `${btnNegroInactivo} !cursor-pointer` : btnNegro}`}>
           {paso < ULTIMO_PASO ? 'Siguiente →' : (guardando ? 'Guardando...' : 'Sumar mi emprendimiento')}

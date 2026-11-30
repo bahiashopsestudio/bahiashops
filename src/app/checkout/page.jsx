@@ -21,6 +21,7 @@ import CasillaCondiciones, { useCasillaCondiciones, useCondicionesDeLaCuenta, re
 import ElegirVariante from '@/components/ElegirVariante'
 import { rutaInterna } from '@/lib/rutas'
 import { normalizarTelefonoAR, separarTelefonoAR, formatearTelefonoAR } from '@/lib/telefono'
+import { dniValido } from '@/lib/identidad'
 import { CAMPOS_COMPRA_RECIENTE, VENTANA_COMPRA_RECIENTE_MS, compraEnCursoDeLaTienda } from '@/lib/compraReciente'
 import { fechaDeCupon } from '@/lib/vencimientoPago'
 import { formatearMonto } from '@/lib/montos'
@@ -93,6 +94,11 @@ function CheckoutContenido() {
   const [formApellido, setFormApellido] = useState('')
   const [formCaracteristica, setFormCaracteristica] = useState('291')
   const [formNumero, setFormNumero] = useState('')
+  // El DNI (064): se pide en la primera compra. El navegador nunca lo recibe
+  // entero, solo enmascarado. null: todavía no se sabe si la cuenta lo tiene.
+  const [tieneDni, setTieneDni] = useState(null)
+  const [dniMascara, setDniMascara] = useState(null)
+  const [formDni, setFormDni] = useState('')
   const [guardandoDatos, setGuardandoDatos] = useState(false)
   const [errorDatos, setErrorDatos] = useState('')
   // La red de seguridad de los Términos: si la cuenta no aceptó la versión
@@ -207,7 +213,10 @@ function CheckoutContenido() {
     (!metodoPideDir || !!direccionElegida) && envioListo && !correoSinCp
 
   const celular = estadoCelular(formCaracteristica, formNumero)
+  const pideDni = tieneDni === false
+  const dniConError = pideDni && soloDigitos(formDni).length >= 7 && !dniValido(formDni)
   const datosListos = !!formNombre.trim() && !!formApellido.trim() && celular.tipo === 'valido'
+    && (!pideDni || dniValido(formDni))
 
   useEffect(() => {
     async function cargar() {
@@ -244,9 +253,24 @@ function CheckoutContenido() {
         setFormNumero(partes.numero)
       }
 
+      // ¿La cuenta ya tiene DNI? Lo dice el servidor (usuarios_privado no se
+      // lee desde el navegador). Si no se puede saber, se pide: si ya lo
+      // tenía, el servidor no lo cambia.
+      let conDni = false
+      try {
+        const res = await fetch('/api/cuenta/datos')
+        if (res.ok) {
+          const datosDni = await res.json()
+          conDni = !!datosDni.tiene_dni
+          setDniMascara(datosDni.dni_enmascarado || null)
+        }
+      } catch { /* se pide el DNI */ }
+      setTieneDni(conDni)
+
       if (nombre && apellido && telefono) {
         setDatosCuenta({ nombre, apellido, telefono })
-      } else {
+      }
+      if (!(nombre && apellido && telefono) || !conDni) {
         setEditandoDatos(true)
       }
 
@@ -393,6 +417,7 @@ function CheckoutContenido() {
           apellido: formApellido,
           caracteristica: formCaracteristica,
           numero: formNumero,
+          ...(pideDni ? { dni: soloDigitos(formDni) } : {}),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -404,6 +429,11 @@ function CheckoutContenido() {
       }
 
       setDatosCuenta({ nombre: data.nombre, apellido: data.apellido, telefono: data.telefono })
+      if (data.tiene_dni) {
+        setTieneDni(true)
+        setDniMascara(data.dni_enmascarado || null)
+        setFormDni('')
+      }
       setEditandoDatos(false)
       setGuardandoDatos(false)
       setPaso(PASO_ENTREGA)
@@ -479,6 +509,8 @@ function CheckoutContenido() {
       // Al servidor le faltan nombre o teléfono (por ejemplo, se borraron en
       // otra pestaña): de vuelta al primer paso, con el formulario abierto.
       if (data?.codigo === 'faltan_datos') {
+        // Sin DNI (064): el formulario lo pide.
+        if (data.falta_dni) setTieneDni(false)
         setErrorDatos(data.error || '')
         setEditandoDatos(true)
         setPaso(PASO_DATOS)
@@ -949,6 +981,9 @@ function CheckoutContenido() {
                       <div>
                         <p className="m-0 text-sm font-medium text-[#0a0a0a]">{datosCuenta.nombre} {datosCuenta.apellido}</p>
                         <p className="m-0 mt-1 text-sm text-[#0a0a0a]/50 font-light">{formatearTelefonoAR(datosCuenta.telefono)}</p>
+                        {dniMascara && (
+                          <p className="m-0 mt-1 text-sm text-[#0a0a0a]/50 font-light">DNI {dniMascara}</p>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1020,6 +1055,26 @@ function CheckoutContenido() {
                       {celular.tipo === 'sobran' && `Sobran ${celular.cantidad} ${celular.cantidad === 1 ? 'número' : 'números'}. ¿Pusiste el 0 o el 15?`}
                       {celular.tipo === 'valido' && `Así lo va a ver el vendedor: ${celular.texto}${celular.saco15 ? ' (le sacamos el 15)' : ''}`}
                     </div>
+
+                    {pideDni && (
+                      <div className="mt-5">
+                        <label className={claseEtiqueta}>DNI</label>
+                        <input type="text" inputMode="numeric" value={formDni} maxLength={10} autoComplete="off"
+                          placeholder="Sin puntos"
+                          onChange={(e) => setFormDni(soloDigitos(e.target.value))}
+                          className={`${claseCampo} ${dniConError ? 'border-red-400 focus:border-red-500' : bordeNormal}`} />
+                        <p className={`mt-1.5 text-[11px] font-light ${dniConError ? 'text-red-700' : 'text-[#0a0a0a]/40'}`}>
+                          {dniConError
+                            ? 'Revisá tu DNI: son 7 u 8 números.'
+                            : 'Lo pedimos una sola vez. No lo ve la tienda: se guarda en privado solo como respaldo ante un reclamo o un problema.'}
+                        </p>
+                      </div>
+                    )}
+                    {tieneDni && dniMascara && (
+                      <p className="mt-4 mb-0 text-sm text-[#0a0a0a]/50 font-light">
+                        DNI {dniMascara} · para cambiarlo, escribinos a hola@bahiashops.com.ar
+                      </p>
+                    )}
 
                     <p className="mt-4 mb-6 text-xs text-[#0a0a0a]/40 font-light">
                       Se guardan en tu cuenta: la próxima vez ya aparecen completos.

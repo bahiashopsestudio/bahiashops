@@ -21,7 +21,7 @@ export async function GET(request, { params }) {
       barrios ( nombre ),
       localidades ( nombre ),
       usuarios!vendedores_usuario_id_fkey ( email ),
-      vendedores_privado ( direccion, latitud, longitud ),
+      vendedores_privado ( direccion, latitud, longitud, cuit ),
       vendedor_bloqueos ( motivo, creado_en, levantado_en )
     `)
     .eq('id', id)

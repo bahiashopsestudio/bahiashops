@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
+import { cuitEnmascarado } from '@/lib/identidad';
 
 export async function GET() {
   const supabase = await createClient();
@@ -39,7 +40,7 @@ export async function GET() {
 
   const { data: privado, error: errorPrivado } = await admin
     .from('vendedores_privado')
-    .select('direccion, latitud, longitud')
+    .select('direccion, latitud, longitud, cuit')
     .eq('vendedor_id', vendedor.id)
     .maybeSingle();
   if (errorPrivado) {
@@ -54,6 +55,8 @@ export async function GET() {
     direccion_privada: privado?.direccion ?? null,
     latitud_privada: privado?.latitud != null ? Number(privado.latitud) : null,
     longitud_privada: privado?.longitud != null ? Number(privado.longitud) : null,
+    // El CUIT (064), solo enmascarado.
+    cuit_enmascarado: cuitEnmascarado(privado?.cuit),
     notas_validacion: vendedor.notas_validacion ?? null,
     telefono_contacto: vendedor.telefono_contacto ?? null,
     email_contacto: vendedor.email_contacto ?? null,
