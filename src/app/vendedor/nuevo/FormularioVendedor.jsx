@@ -891,7 +891,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
             </div>
 
             <span className={ayudaClasses} style={fuenteAyuda}>
-              {tieneDniCuenta === false ? 'No se muestran en la tienda ni los ve quien compra' : 'No se muestra en la tienda ni lo ve quien compra'}: se guarda{tieneDniCuenta === false ? 'n' : ''} en privado solo como respaldo ante un reclamo o un problema.
+              {tieneDniCuenta === false ? 'No se muestran en la tienda ni los ve quien compra' : 'No se muestra en la tienda ni lo ve quien compra'}: se guarda{tieneDniCuenta === false ? 'n' : ''} en privado.
             </span>
           </div>
 

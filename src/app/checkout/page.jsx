@@ -1066,7 +1066,7 @@ function CheckoutContenido() {
                         <p className={`mt-1.5 text-[11px] font-light ${dniConError ? 'text-red-700' : 'text-[#0a0a0a]/40'}`}>
                           {dniConError
                             ? 'Revisá tu DNI: son 7 u 8 números.'
-                            : 'Lo pedimos una sola vez. No lo ve la tienda: se guarda en privado solo como respaldo ante un reclamo o un problema.'}
+                            : 'Lo pedimos una sola vez. No lo ve la tienda: se guarda en privado.'}
                         </p>
                       </div>
                     )}
