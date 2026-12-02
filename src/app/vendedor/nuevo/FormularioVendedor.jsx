@@ -14,6 +14,7 @@ import { cuitValido, dniValido, soloNumeros, cuitNoCoincideConDni, esCuitDeEmpre
 import { leerAltaGuardada, guardarAlta, borrarAltaGuardada, CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
+import { linkDesdeNombre, problemaDeLink, tipoReservado, problemaDelLinkEnLaBase } from '@/lib/linkTienda'
 import {
   inputClasses, selectClasses, fuenteTitulo, fuenteAyuda, ayudaClasses,
   btnNegro, btnNegroInactivo, btnLinea, btnAmarillo, pillActiva, pillInactiva, fuentePill,
@@ -42,6 +43,26 @@ function Separador() {
 
 // Los estilos viven en @/lib/estilosVendedor para que el alta y "Mis datos" no se separen
 
+// El link de la tienda sale del nombre (src/lib/linkTienda.js). Mientras no
+// haya un campo propio para el link, los avisos hablan del nombre.
+const AVISOS_NOMBRE = {
+  corto: 'El nombre tiene que tener al menos 3 letras o números.',
+  numeros: 'El nombre tiene que tener al menos una letra.',
+  formato: 'El nombre tiene que tener al menos 3 letras o números, y al menos una letra.',
+  no_disponible: 'Ese nombre no está disponible para el link de tu tienda. Probá con otro.',
+  en_uso: 'Ese link ya está en uso: otra tienda tiene un nombre igual o muy parecido. Cambiá un poco el nombre de tu emprendimiento (por ejemplo, sumale tu barrio) y probá de nuevo.',
+}
+
+// El aviso para el nombre antes de seguir, o null si el link que arma sirve.
+// Si está libre lo decide la base al final; acá solo formato y reservados.
+function avisoDelNombre(nombre) {
+  const link = linkDesdeNombre(nombre)
+  const problema = problemaDeLink(link)
+  if (problema) return AVISOS_NOMBRE[problema] || AVISOS_NOMBRE.formato
+  if (tipoReservado(link)) return AVISOS_NOMBRE.no_disponible
+  return null
+}
+
 // panel: a dónde va al terminar (con ?suscribirme=basico si vino de «Sumarme
 // con el Básico» de /vender).
 export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' }) {
@@ -49,6 +70,10 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const supabase = createClient()
 
   const [nombreNegocio, setNombreNegocio] = useState('')
+  // El aviso debajo del nombre: el link que arma no sirve (paso 1) o la base
+  // lo rechazó al crear la tienda (vuelve al paso 1).
+  const [errorNombre, setErrorNombre] = useState(null)
+  const campoNombre = useRef(null)
   const [descripcionCorta, setDescripcionCorta] = useState('')
   const [descripcionLarga, setDescripcionLarga] = useState('')
   const [instagram, setInstagram] = useState('')
@@ -317,11 +342,6 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const tieneRedSecundaria = redSecundariaTipo !== '' && redSecundariaTipo !== 'no_tengo'
   const placeholderRed = EJEMPLOS_RED[redSecundariaTipo] || 'https://...'
 
-  function generarSlug(texto) {
-    return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-')
-  }
-
   function armarTelefonoCompleto(numero) {
     if (!numero) return null
     return '+549' + numero.replace(/\D/g, '')
@@ -352,6 +372,16 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       const problema = errorEntrega(entrega, { tienePunto: tienePuntoAlta })
       if (problema) { setError(problema); return }
     }
+    // El link que sale del nombre: formato y reservados, antes de seguir. Si
+    // está libre lo dice la base al crear la tienda.
+    if (paso === 1) {
+      const aviso = avisoDelNombre(nombreNegocio)
+      if (aviso) {
+        setErrorNombre(aviso)
+        campoNombre.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        return
+      }
+    }
     // Con «Usar otro email», el mail tiene que estar confirmado con el código.
     if (paso === 1 && faltaConfirmarMail) {
       setAvisoMail(true)
@@ -366,7 +396,7 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     if (paso < ULTIMO_PASO) { setError(null); setAvisoMail(false); setPaso((p) => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
 
     setError(null); setGuardando(true)
-    const slug = generarSlug(nombreNegocio)
+    const slug = linkDesdeNombre(nombreNegocio)
 
     // Insertar vendedor
     const { data: vendedorNuevo, error: errorInsert } = await supabase
@@ -411,7 +441,21 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       return
     }
 
+    // La base rechazó el link (lo tomó otra tienda en el medio, es reservado,
+    // o no cumple el formato): de vuelta al paso 1, con el aviso en el nombre.
+    // Lo cargado no se pierde.
+    const problemaLink = problemaDelLinkEnLaBase(errorInsert)
+    if (problemaLink) {
+      setErrorNombre(AVISOS_NOMBRE[problemaLink])
+      setGuardando(false)
+      setError(null)
+      setPaso(1)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
     if (errorInsert) {
+      // El otro índice único de vendedores es usuario_id: una tienda por cuenta.
       if (errorInsert.code === '23505') setError('Ya tenés un emprendimiento creado con esta cuenta. Por ahora cada usuario puede tener uno solo.')
       else setError(errorInsert.message)
       setGuardando(false); return
@@ -529,10 +573,12 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       {/* ───── PASO 1 ───── */}
       {paso === 1 && (
         <>
-          <label className="flex flex-col gap-1.5">
+          <label ref={campoNombre} className="flex flex-col gap-1.5">
             <span className="text-sm text-[#0a0a0a]/60 font-light">Nombre del emprendimiento *</span>
             <input type="text" required maxLength={80} value={nombreNegocio}
-              onChange={(e) => setNombreNegocio(e.target.value)} className={inputClasses} />
+              onChange={(e) => { setNombreNegocio(e.target.value); setErrorNombre(null) }}
+              className={`${inputClasses} ${errorNombre ? '!border-red-400' : ''}`} />
+            {errorNombre && <span className="text-xs text-red-700">{errorNombre}</span>}
           </label>
 
           <label className="flex flex-col gap-1.5">
