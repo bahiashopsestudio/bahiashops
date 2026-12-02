@@ -189,5 +189,63 @@ const iRedir = pagina.indexOf("permanentRedirect(`")
 ok(iRedir > 0 && /permanentRedirect\(`\$\{rutaTienda\(corregido\)\}\$\{consulta\(parametros\)\}`\)/.test(pagina), "la página redirige con permanentRedirect (308) y conserva la consulta")
 ok(iRedir > 0 && iRedir < pagina.indexOf("await resolverLink(slug)", pagina.indexOf("export default")), "redirige antes de resolverLink (después decide como siempre)")
 
+console.log("\n12. Moderación del link (revisarLink)")
+const { revisarLink } = await import("../src/lib/moderacion.js")
+for (const [link, nivel] of [
+  ["pelotudo", "bloqueo"],          // el link entero
+  ["pelotudos", "bloqueo"],         // en plural
+  ["tienda-pelotudo", "bloqueo"],   // una parte entre guiones
+  ["pelotudo-shop", "bloqueo"],
+  ["pelo-tudo", "bloqueo"],         // el link entero, sin los guiones
+  ["negro-de-mierda", "bloqueo"],   // frase de la lista, con guiones
+  ["negrodemierda", "bloqueo"],     // y pegada
+  ["computadoras", "aviso"],        // «puta» adentro de otra palabra
+  ["lapijamera", "aviso"],          // «pija» adentro de «pijama»
+  ["conchasdemar", "aviso"],
+  ["pandelaabuela", "limpio"],
+  ["lo-de-ana", "limpio"],
+  ["ludomestica", "limpio"],
+]) {
+  const r = revisarLink(link)
+  ok(r.nivel === nivel, `${link}: ${r.nivel}${r.palabra ? ` («${r.palabra}»)` : ""}`)
+}
+
+console.log("\n13. Sugerencias cuando el link está en uso")
+const { candidatosDeLink, linkConGuiones } = await import("../src/lib/linkTienda.js")
+ok(linkConGuiones("Lo de Ana") === "lo-de-ana", "el nombre con guiones: lo-de-ana")
+ok(linkConGuiones("Mamá & Hijas ") === "mama-hijas", "sin símbolos ni guiones dobles: mama-hijas")
+ok(JSON.stringify(candidatosDeLink("lodeana", "Lo de Ana")) === JSON.stringify(["lodeanabb", "lodeana2", "lodeana3", "lodeanabahia", "lo-de-ana"]),
+  `en orden: ${candidatosDeLink("lodeana", "Lo de Ana").join(", ")}`)
+ok(!candidatosDeLink("ludomestica", "Ludomestica").includes("ludomestica"), "sin el mismo link (el nombre sin espacios da igual)")
+const largo60 = "a".repeat(60)
+ok(candidatosDeLink(largo60, "").every((c) => c.length <= 60 && !problemaDeLink(c)), "con un link de 60, las sugerencias se recortan a 60 y son válidas")
+ok(candidatosDeLink(largo60, "")[0] === "a".repeat(58) + "bb", "…cortando el link, no el agregado")
+ok(candidatosDeLink("pan-", "")[0] === "panbb", "sin guion antes del agregado")
+
+console.log("\n14. El alta: el campo del link reemplaza a los avisos de la Tanda 0")
+const { AVISOS_LINK } = await import("../src/lib/linkTienda.js")
+const form = readFileSync(new URL("../src/app/vendedor/nuevo/FormularioVendedor.jsx", import.meta.url), "utf8")
+const campo = readFileSync(new URL("../src/app/vendedor/nuevo/CampoLink.jsx", import.meta.url), "utf8")
+ok(!/AVISOS_NOMBRE|avisoDelNombre|errorNombre/.test(form), "no quedan los avisos provisorios debajo del nombre")
+ok(/slug = limpiarFinal\(link\)/.test(form) && !/slug = linkDesdeNombre/.test(form), "la tienda se crea con el link del campo")
+ok(/linkTocado/.test(form) && /link, linkTocado,/.test(form), "el borrador guarda el link y si se tocó")
+ok(/problemaDelLinkEnLaBase\(errorInsert\)[\s\S]{0,400}setPaso\(1\)/.test(form), "si la base rechaza el link, vuelve al paso 1")
+ok(/aria-disabled=\{\(paso === 1 && \(faltaConfirmarMail \|\| !linkListo\)\)/.test(form), "«Siguiente» apagado pero tocable hasta tener el link disponible")
+ok(/onBlur=\{\(\) => revisar\(limpiarFinal\(link\)/.test(form) && /e\.key !== 'Enter'/.test(form), "el link se revisa al salir del nombre y con Enter")
+for (const texto of [
+  "¿Cómo querés que sea tu web? *", "bahiashops.com.ar/", "Te recomendamos que pongas el nombre de tu proyecto y que no lo cambies.",
+  "Revisando…", "Tu tienda va a estar en", "Probá con:",
+]) ok(campo.includes(texto), `el campo dice «${texto}»`)
+ok(/const DEMORA_MS = 400/.test(campo), "pregunta 400 ms después de la última tecla")
+for (const [clave, texto] of [
+  ["disponible", "Disponible"], ["en_uso", "Ya lo usa otra tienda"], ["no_disponible", "Este nombre no está disponible. Probá con otro."],
+  ["corto", "Tiene que tener al menos 3 letras o números."], ["numeros", "Tiene que tener al menos una letra."],
+  ["sin_conexion", "No pudimos revisar el link. Probá de nuevo."],
+]) ok(AVISOS_LINK[clave] === texto, `aviso ${clave}: «${texto}»`)
+
+console.log("\n15. La tarea diaria limpia las consultas")
+const tarea = readFileSync(new URL("../src/lib/tareaDiaria.js", import.meta.url), "utf8")
+ok(/\['consultas_link', \(\) => tareaConsultasLink/.test(tarea) && /rpc\('rpc_limpiar_consultas_link'\)/.test(tarea), "consultas_link llama a rpc_limpiar_consultas_link")
+
 console.log(fallas ? `\n${fallas} prueba(s) fallaron.\n` : "\nTodo bien.\n")
 process.exit(fallas ? 1 : 0)

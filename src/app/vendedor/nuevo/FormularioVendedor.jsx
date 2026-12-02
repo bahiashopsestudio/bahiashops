@@ -14,7 +14,8 @@ import { cuitValido, dniValido, soloNumeros, cuitNoCoincideConDni, esCuitDeEmpre
 import { leerAltaGuardada, guardarAlta, borrarAltaGuardada, CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueUbicacion, { guardarUbicacion } from '@/components/BloqueUbicacion'
 import BloqueEntrega, { ENTREGA_VACIA, errorEntrega, guardarEntrega } from '@/components/BloqueEntrega'
-import { linkDesdeNombre, problemaDeLink, tipoReservado, problemaDelLinkEnLaBase } from '@/lib/linkTienda'
+import CampoLink, { useRevisionLink } from './CampoLink'
+import { linkDesdeNombre, limpiarFinal, problemaDelLinkEnLaBase } from '@/lib/linkTienda'
 import {
   inputClasses, selectClasses, fuenteTitulo, fuenteAyuda, ayudaClasses,
   btnNegro, btnNegroInactivo, btnLinea, btnAmarillo, pillActiva, pillInactiva, fuentePill,
@@ -43,26 +44,6 @@ function Separador() {
 
 // Los estilos viven en @/lib/estilosVendedor para que el alta y "Mis datos" no se separen
 
-// El link de la tienda sale del nombre (src/lib/linkTienda.js). Mientras no
-// haya un campo propio para el link, los avisos hablan del nombre.
-const AVISOS_NOMBRE = {
-  corto: 'El nombre tiene que tener al menos 3 letras o números.',
-  numeros: 'El nombre tiene que tener al menos una letra.',
-  formato: 'El nombre tiene que tener al menos 3 letras o números, y al menos una letra.',
-  no_disponible: 'Ese nombre no está disponible para el link de tu tienda. Probá con otro.',
-  en_uso: 'Ese link ya está en uso: otra tienda tiene un nombre igual o muy parecido. Cambiá un poco el nombre de tu emprendimiento (por ejemplo, sumale tu barrio) y probá de nuevo.',
-}
-
-// El aviso para el nombre antes de seguir, o null si el link que arma sirve.
-// Si está libre lo decide la base al final; acá solo formato y reservados.
-function avisoDelNombre(nombre) {
-  const link = linkDesdeNombre(nombre)
-  const problema = problemaDeLink(link)
-  if (problema) return AVISOS_NOMBRE[problema] || AVISOS_NOMBRE.formato
-  if (tipoReservado(link)) return AVISOS_NOMBRE.no_disponible
-  return null
-}
-
 // panel: a dónde va al terminar (con ?suscribirme=basico si vino de «Sumarme
 // con el Básico» de /vender).
 export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' }) {
@@ -70,10 +51,15 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   const supabase = createClient()
 
   const [nombreNegocio, setNombreNegocio] = useState('')
-  // El aviso debajo del nombre: el link que arma no sirve (paso 1) o la base
-  // lo rechazó al crear la tienda (vuelve al paso 1).
-  const [errorNombre, setErrorNombre] = useState(null)
-  const campoNombre = useRef(null)
+
+  // El link de la tienda (bahiashops.com.ar/<link>, CampoLink). Se completa
+  // solo desde el nombre, todo junto, hasta que la persona toca el campo.
+  const [link, setLink] = useState('')
+  const [linkTocado, setLinkTocado] = useState(false)
+  const { revision, revisar, mostrar } = useRevisionLink()
+  const campoLink = useRef(null)
+  // «Siguiente» del paso 1 solo avanza con el link revisado y disponible.
+  const linkListo = revision.estado === 'disponible' && revision.link === limpiarFinal(link)
   const [descripcionCorta, setDescripcionCorta] = useState('')
   const [descripcionLarga, setDescripcionLarga] = useState('')
   const [instagram, setInstagram] = useState('')
@@ -219,6 +205,10 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     if (g) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setNombreNegocio(g.nombreNegocio ?? ''); setDescripcionCorta(g.descripcionCorta ?? '')
+      // El link y si la persona lo tocó. Un borrador de antes del campo del
+      // link no lo trae: sale del nombre, como siempre.
+      setLinkTocado(!!g.linkTocado)
+      setLink(g.linkTocado && typeof g.link === 'string' ? g.link : linkDesdeNombre(g.nombreNegocio ?? ''))
       setDescripcionLarga(g.descripcionLarga ?? ''); setInstagram(g.instagram ?? '')
       setPlataformaSitio(g.plataformaSitio ?? ''); setSitioWeb(g.sitioWeb ?? '')
       setRedSecundariaTipo(g.redSecundariaTipo ?? ''); setRedSecundariaUrl(g.redSecundariaUrl ?? '')
@@ -239,15 +229,24 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
   useEffect(() => {
     if (!recuperado) return
     guardarAlta(userId, {
-      nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
+      nombreNegocio, link, linkTocado, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
       redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId,
       sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
       ubicacion, localidadElegida, paso, cuit, titularCuit, titularNombre,
     })
-  }, [recuperado, userId, nombreNegocio, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
+  }, [recuperado, userId, nombreNegocio, link, linkTocado, descripcionCorta, descripcionLarga, instagram, plataformaSitio, sitioWeb,
     redSecundariaTipo, redSecundariaUrl, whatsapp, usarOtroEmail, emailContacto, categoriaId, cuit, titularCuit, titularNombre,
     sellosSeleccionados, alimentosCamino, horarios, notasHorarios, tiempoDespacho, entrega,
     ubicacion, localidadElegida, paso])
+
+  // Al llegar al paso 1 con un link sin revisar (el borrador recuperado, o al
+  // volver desde la ciudad), se revisa enseguida.
+  useEffect(() => {
+    if (!recuperado || paso !== 1 || revision.estado !== 'vacio') return
+    const actual = limpiarFinal(link)
+    if (actual) revisar(actual, { nombre: nombreNegocio, demora: 0 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recuperado, paso])
 
   // ¿La cuenta ya tiene DNI? (064) Si no se puede saber, se pide: si ya lo
   // tenía, el servidor no lo cambia.
@@ -372,15 +371,17 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       const problema = errorEntrega(entrega, { tienePunto: tienePuntoAlta })
       if (problema) { setError(problema); return }
     }
-    // El link que sale del nombre: formato y reservados, antes de seguir. Si
-    // está libre lo dice la base al crear la tienda.
-    if (paso === 1) {
-      const aviso = avisoDelNombre(nombreNegocio)
-      if (aviso) {
-        setErrorNombre(aviso)
-        campoNombre.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        return
+    // El link tiene que estar revisado y disponible. Si no, «Siguiente» lleva
+    // al campo (y, si todavía no se revisó o falló la conexión, lo revisa).
+    if (paso === 1 && !linkListo) {
+      const actual = limpiarFinal(link)
+      if (actual !== link) setLink(actual)
+      if (revision.link !== actual || ['vacio', 'sin_conexion', 'limite'].includes(revision.estado)) {
+        revisar(actual, { nombre: nombreNegocio, demora: 0 })
       }
+      campoLink.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      campoLink.current?.querySelector('input')?.focus({ preventScroll: true })
+      return
     }
     // Con «Usar otro email», el mail tiene que estar confirmado con el código.
     if (paso === 1 && faltaConfirmarMail) {
@@ -396,7 +397,9 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
     if (paso < ULTIMO_PASO) { setError(null); setAvisoMail(false); setPaso((p) => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
 
     setError(null); setGuardando(true)
-    const slug = linkDesdeNombre(nombreNegocio)
+    // El link que la persona vio disponible en el paso 1. La base lo vuelve a
+    // revisar al crear la tienda (vendedores_validar_link, 069).
+    const slug = limpiarFinal(link)
 
     // Insertar vendedor
     const { data: vendedorNuevo, error: errorInsert } = await supabase
@@ -441,16 +444,18 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       return
     }
 
-    // La base rechazó el link (lo tomó otra tienda en el medio, es reservado,
-    // o no cumple el formato): de vuelta al paso 1, con el aviso en el nombre.
-    // Lo cargado no se pierde.
+    // La base rechazó el link: otra tienda lo tomó entre el paso 1 y ahora (o
+    // es reservado, o no cumple el formato). De vuelta al paso 1, con el aviso
+    // en el campo del link; si está en uso, se piden las sugerencias sin
+    // borrar el aviso. Lo cargado no se pierde.
     const problemaLink = problemaDelLinkEnLaBase(errorInsert)
     if (problemaLink) {
-      setErrorNombre(AVISOS_NOMBRE[problemaLink])
+      mostrar({ estado: problemaLink, link: slug })
+      if (problemaLink === 'en_uso') revisar(slug, { nombre: nombreNegocio, demora: 0, silencioso: true })
       setGuardando(false)
       setError(null)
       setPaso(1)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setTimeout(() => campoLink.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
       return
     }
 
@@ -573,13 +578,50 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
       {/* ───── PASO 1 ───── */}
       {paso === 1 && (
         <>
-          <label ref={campoNombre} className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5">
             <span className="text-sm text-[#0a0a0a]/60 font-light">Nombre del emprendimiento *</span>
             <input type="text" required maxLength={80} value={nombreNegocio}
-              onChange={(e) => { setNombreNegocio(e.target.value); setErrorNombre(null) }}
-              className={`${inputClasses} ${errorNombre ? '!border-red-400' : ''}`} />
-            {errorNombre && <span className="text-xs text-red-700">{errorNombre}</span>}
+              onChange={(e) => {
+                const nombre = e.target.value
+                setNombreNegocio(nombre)
+                // Mientras la persona no toque el link, sigue al nombre.
+                if (!linkTocado) {
+                  const nuevo = linkDesdeNombre(nombre)
+                  setLink(nuevo)
+                  revisar(nuevo, { nombre })
+                }
+              }}
+              // Al salir del nombre o con Enter, el link se revisa enseguida,
+              // sin esperar a «Siguiente».
+              onBlur={() => revisar(limpiarFinal(link), { nombre: nombreNegocio, demora: 0, siCambio: true })}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                revisar(limpiarFinal(link), { nombre: nombreNegocio, demora: 0, siCambio: true })
+              }}
+              className={inputClasses} />
           </label>
+
+          <CampoLink
+            ref={campoLink}
+            link={link}
+            revision={revision}
+            onEscribir={(valor) => {
+              setLinkTocado(true)
+              setLink(valor)
+              revisar(limpiarFinal(valor), { nombre: nombreNegocio })
+            }}
+            onSalir={() => {
+              const actual = limpiarFinal(link)
+              if (actual !== link) setLink(actual)
+              revisar(actual, { nombre: nombreNegocio, demora: 0, siCambio: true })
+            }}
+            onElegir={(sugerencia) => {
+              setLinkTocado(true)
+              setLink(sugerencia)
+              revisar(sugerencia, { nombre: nombreNegocio, demora: 0 })
+            }}
+          />
 
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-[#0a0a0a]/60 font-light">Categoría / rubro *</span>
@@ -946,10 +988,11 @@ export default function FormularioVendedor({ userId, panel = '/vendedor/perfil' 
           ← Anterior
         </button>
 
-        {/* En el paso 1, apagado (pero tocable) mientras falte confirmar el mail. */}
+        {/* En el paso 1, apagado (pero tocable) mientras falte confirmar el
+            mail o el link no esté disponible: al tocarlo, lleva a lo que falta. */}
         <button type="submit" disabled={guardando || verificandoIdentidad}
-          aria-disabled={(paso === 1 && faltaConfirmarMail) || undefined}
-          className={`px-6 py-2.5 ${guardando || (paso === 1 && faltaConfirmarMail) ? `${btnNegroInactivo} !cursor-pointer` : btnNegro}`}>
+          aria-disabled={(paso === 1 && (faltaConfirmarMail || !linkListo)) || undefined}
+          className={`px-6 py-2.5 ${guardando || (paso === 1 && (faltaConfirmarMail || !linkListo)) ? `${btnNegroInactivo} !cursor-pointer` : btnNegro}`}>
           {paso < ULTIMO_PASO ? 'Siguiente →' : (guardando ? 'Guardando...' : 'Sumar mi emprendimiento')}
         </button>
       </div>

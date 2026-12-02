@@ -6,15 +6,24 @@ import { leerDelAdmin } from '@/lib/moderarProducto';
 import Navbar from '@/components/Navbar';
 import ProductosNuevos from './ProductosNuevos';
 import RevisarDespues from './RevisarDespues';
+import LinksARevisar from './LinksARevisar';
 
 // Dos pestañas: "Productos nuevos" (la cola de siempre) y "Revisar después"
 // (ya aprobados que se editaron con algo dudoso). Las dos leen del servidor
 // (/api/admin/moderacion): desde el navegador el admin no ve las fotos de un
 // producto que no está publicado (RLS). ?pestana=revisar abre la segunda.
+// "Links": tiendas cuyo link tiene una palabra ofensiva pegada adentro de
+// otra (?pestana=links).
 const PESTANAS = [
   { id: 'nuevos', titulo: 'Productos nuevos' },
   { id: 'revisar', titulo: 'Revisar después' },
+  { id: 'links', titulo: 'Links' },
 ];
+const URL_DE = {
+  nuevos: '/api/admin/moderacion',
+  revisar: '/api/admin/moderacion?vista=revisar',
+  links: '/api/admin/moderacion?vista=links',
+};
 
 export default function ModeracionPage() {
   const supabase = createClient();
@@ -22,13 +31,14 @@ export default function ModeracionPage() {
   const [esAdmin, setEsAdmin] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [pestana, setPestana] = useState('nuevos');
-  const [listas, setListas] = useState({ nuevos: [], revisar: [] });
-  const [errores, setErrores] = useState({ nuevos: null, revisar: null });
+  const [listas, setListas] = useState({ nuevos: [], revisar: [], links: [] });
+  const [errores, setErrores] = useState({ nuevos: null, revisar: null, links: null });
 
   useEffect(() => {
     async function iniciar() {
       try {
-        if (new URLSearchParams(window.location.search).get('pestana') === 'revisar') setPestana('revisar');
+        const pedida = new URLSearchParams(window.location.search).get('pestana');
+        if (pedida === 'revisar' || pedida === 'links') setPestana(pedida);
       } catch { /* sin URL: queda la primera */ }
 
       const { data: { user } } = await supabase.auth.getUser();
@@ -43,24 +53,23 @@ export default function ModeracionPage() {
       if (!perfil?.es_admin) { setEsAdmin(false); setCargando(false); return; }
 
       setEsAdmin(true);
-      await Promise.all([cargar('nuevos'), cargar('revisar')]);
+      await Promise.all([cargar('nuevos'), cargar('revisar'), cargar('links')]);
       setCargando(false);
     }
     iniciar();
   }, []);
 
   async function cargar(cual) {
-    const url = cual === 'revisar' ? '/api/admin/moderacion?vista=revisar' : '/api/admin/moderacion';
-    const { datos, error } = await leerDelAdmin(url, 'No se pudo cargar la cola de moderación.');
+    const { datos, error } = await leerDelAdmin(URL_DE[cual], 'No se pudo cargar la cola de moderación.');
     setErrores((e) => ({ ...e, [cual]: error || null }));
-    if (!error) setListas((l) => ({ ...l, [cual]: datos.productos || [] }));
+    if (!error) setListas((l) => ({ ...l, [cual]: (cual === 'links' ? datos.tiendas : datos.productos) || [] }));
   }
 
   function elegir(id) {
     setPestana(id);
     try {
       const url = new URL(window.location.href);
-      if (id === 'revisar') url.searchParams.set('pestana', 'revisar');
+      if (id !== 'nuevos') url.searchParams.set('pestana', id);
       else url.searchParams.delete('pestana');
       window.history.replaceState(null, '', url);
     } catch { /* no importa */ }
@@ -118,7 +127,7 @@ export default function ModeracionPage() {
                 {t.titulo}
                 {cantidad !== null && (
                   <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${
-                    t.id === 'revisar' ? 'bg-[#e8ecff] text-[#2a3fb8]' : 'bg-amber-100 text-amber-700'
+                    t.id === 'nuevos' ? 'bg-amber-100 text-amber-700' : 'bg-[#e8ecff] text-[#2a3fb8]'
                   }`}>
                     {cantidad}
                   </span>
@@ -130,6 +139,8 @@ export default function ModeracionPage() {
 
         {pestana === 'nuevos' ? (
           <ProductosNuevos productos={listas.nuevos} error={errores.nuevos} onReintentar={reintentar('nuevos')} onQuitar={quitar('nuevos')} />
+        ) : pestana === 'links' ? (
+          <LinksARevisar tiendas={listas.links} error={errores.links} onReintentar={reintentar('links')} />
         ) : (
           <RevisarDespues productos={listas.revisar} error={errores.revisar} onReintentar={reintentar('revisar')} onQuitar={quitar('revisar')} />
         )}

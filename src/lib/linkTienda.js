@@ -57,6 +57,29 @@ export function linkDesdeNombre(nombre) {
   return limpiarFinal(normalizarLink(nombre))
 }
 
+// El nombre con guiones en lugar de los espacios, para las sugerencias:
+//   «Lo de Ana» → lo-de-ana
+export function linkConGuiones(nombre) {
+  return limpiarFinal(normalizarLink(String(nombre ?? '').trim().replace(/\s+/g, '-')))
+}
+
+// Las sugerencias cuando el link está en uso, en orden: {link}bb, {link}2,
+// {link}3, {link}bahia y el nombre con guiones. Recortadas a 60, válidas, sin
+// reservados ni repetidas. Las arma el servidor: después las modera
+// (revisarLink) y la base dice cuáles están libres (se ofrecen hasta tres).
+export function candidatosDeLink(link, nombre) {
+  const base = limpiarFinal(String(link ?? ''))
+  const lista = ['bb', '2', '3', 'bahia'].map((sufijo) =>
+    `${limpiarFinal(base.slice(0, LARGO_MAXIMO_LINK - sufijo.length))}${sufijo}`)
+  lista.push(linkConGuiones(nombre))
+  const vistos = new Set([base])
+  return lista.filter((c) => {
+    if (!c || vistos.has(c) || problemaDeLink(c) || tipoReservado(c)) return false
+    vistos.add(c)
+    return true
+  })
+}
+
 // Qué le falta a un link para ser válido, sin mirar si está libre:
 //   null | 'corto' | 'numeros' | 'largo' | 'formato'
 export function problemaDeLink(link) {

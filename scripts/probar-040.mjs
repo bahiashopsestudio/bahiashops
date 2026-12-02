@@ -191,6 +191,10 @@ await db.exec(M040)
 await db.exec(`create or replace function public.rpc_cancelar_pedidos_vencidos(p_vendedor_id bigint default null)
   returns integer language sql security definer set search_path = public, pg_temp
   as $$ select privado.cancelar_pedidos_vencidos(p_vendedor_id) $$`)
+// La de la 069 (tarea 7): acá no hay consultas de links, borra 0.
+await db.exec(`create or replace function public.rpc_limpiar_consultas_link()
+  returns integer language sql security definer set search_path = public, pg_temp
+  as $$ select 0 $$`)
 ok(Object.keys(verif.columnas).length === 5, 'corre, y corre dos veces; las cinco columnas')
 ok(Object.values(verif.disparadores).every(Boolean) && verif.via_sin_aviso === 0 && verif.aviso_sin_via === 0, 'los disparadores, y via con aviso')
 ok(verif.mp_permisos.anon === '' && verif.mp_permisos.authenticated === '', 'mercadopago_cuentas: nada para el navegador')
@@ -407,6 +411,7 @@ ok(mails.filter((m) => m.para === 'duena9@x.com' && m.asunto === 'Volvé a conec
   'un mail a la tienda y uno a notificaciones@')
 ok(res.mails_usados === 5 && res.errores.length === 0, 'el resumen cuenta los mails (5) y no tiene errores')
 ok(res.suscripciones?.omitida === 'sin MP_ACCESS_TOKEN_PLATAFORMA', 'sin el token de la plataforma, la tarea de las suscripciones (048) no corre')
+ok(res.consultas_link?.borradas === 0, 'la tarea 7 limpia las consultas de links (rpc_limpiar_consultas_link)')
 
 const enviadosAntes = mails.length
 antes = await foto()

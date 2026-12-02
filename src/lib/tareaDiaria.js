@@ -1,6 +1,6 @@
 // La tarea diaria (Vercel Cron → /api/cron/diaria, una vez por día entre las
-// 10 y las 11 de Argentina; migración 040). Hace seis cosas, cada una por su
-// lado: si una falla, las otras siguen.
+// 10 y las 11 de Argentina; migración 040). Hace siete cosas, cada una por
+// su lado: si una falla, las otras siguen.
 //
 //   1. vencidos       cancela los pedidos cuyo link o cupón venció
 //                     (privado.cancelar_pedidos_vencidos; el panel de la
@@ -28,6 +28,9 @@
 //   6. mails_del_plan los tres mails de cuando deja de pagar (050): el cobro
 //                     rechazado, los últimos días de la gracia y la vuelta al
 //                     Gratis. Una sola vez cada uno (src/lib/mailsPlan.js).
+//   7. consultas_link borra las consultas de disponibilidad del link de más
+//                     de 7 días (privado.consultas_link, 069): solo sirven
+//                     para el tope por hora y por día.
 //
 // Cada mail se marca en la base ANTES de mandarlo, con un UPDATE que solo se
 // lleva la fila si la marca estaba en null: dos corridas el mismo día (o a la
@@ -240,6 +243,15 @@ async function tareaVencidos({ admin, prueba }) {
   const { data, error } = await admin.rpc('rpc_cancelar_pedidos_vencidos', { p_vendedor_id: null })
   if (error) throw new Error(error.message)
   return { cancelados: Number(data) || 0 }
+}
+
+// Las consultas de disponibilidad del link (069) solo sirven para el tope:
+// lo de más de 7 días se borra. En modo prueba no se toca nada.
+async function tareaConsultasLink({ admin, prueba }) {
+  if (prueba) return { omitida: 'modo prueba' }
+  const { data, error } = await admin.rpc('rpc_limpiar_consultas_link')
+  if (error) throw new Error(error.message)
+  return { borradas: Number(data) || 0 }
 }
 
 async function tareaMercadoPago({ admin, prueba, ahoraMs, cupo }) {
@@ -614,6 +626,7 @@ export async function correrTareaDiaria({
     ['suscripciones', () => tareaSuscripciones({ admin, prueba, ahoraMs })],
     // Después de las suscripciones: ya sincronizadas y con las caídas al día.
     ['mails_del_plan', () => tareaMailsDelPlan({ admin, prueba, ahoraMs, cupo })],
+    ['consultas_link', () => tareaConsultasLink({ admin, prueba })],
   ]
   for (const [nombre, correr] of tareas) {
     try {

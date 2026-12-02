@@ -166,6 +166,46 @@ export function revisarPublicacion(texto) {
   return { nivel, bloqueos, avisos };
 }
 
+/**
+ * Revisa el link de una tienda (bahiashops.com.ar/<link>): minúsculas, sin
+ * tildes, números y guiones, ya normalizado (src/lib/linkTienda.js).
+ *
+ * revisarPublicacion busca palabras sueltas, y un link va todo junto: ahí
+ * "pelotudo" puede estar pegado a otras letras. Por eso acá:
+ *   · el link entero (con o sin los guiones) o una parte entre guiones es una
+ *     palabra de la lista ofensiva (o su plural)          → 'bloqueo'
+ *   · la palabra aparece adentro de otra ("computadora" tiene "puta")
+ *                                                       → 'aviso': se deja
+ *     pasar y entra a tu panel de moderación (pestaña «Links»), porque casi
+ *     siempre es una palabra honesta.
+ * Las frases de la lista ("negro de mierda") cuentan pegadas o con guiones.
+ *
+ * @param {string} link
+ * @returns {{ nivel: 'bloqueo'|'aviso'|'limpio', palabra: string|null }}
+ */
+export function revisarLink(link) {
+  const texto = normalizar(String(link ?? ''));
+  if (!texto) return { nivel: 'limpio', palabra: null };
+  const partes = texto.split('-').filter(Boolean);
+  const pegado = partes.join('');
+  const conGuiones = `-${partes.join('-')}-`;
+  const conPlural = (p) => [p, `${p}s`, `${p}es`];
+
+  let adentro = null;
+  for (const palabra of PALABRAS_OFENSIVAS) {
+    const junta = palabra.replace(/\s+/g, '');
+    const separada = palabra.replace(/\s+/g, '-');
+    const formas = conPlural(junta);
+    if (formas.includes(pegado)
+        || partes.some((p) => formas.includes(p))
+        || conPlural(separada).some((f) => conGuiones.includes(`-${f}-`))) {
+      return { nivel: 'bloqueo', palabra };
+    }
+    if (!adentro && pegado.includes(junta)) adentro = palabra;
+  }
+  return adentro ? { nivel: 'aviso', palabra: adentro } : { nivel: 'limpio', palabra: null };
+}
+
 // Etiquetas legibles para mostrar en el formulario o en el panel.
 export const ETIQUETAS_MODERACION = {
   contacto_mail: 'mail',

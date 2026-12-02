@@ -1,0 +1,189 @@
+'use client'
+
+// El campo del link en el alta (paso 1, debajo del nombre):
+// «¿Cómo querés que sea tu web?» bahiashops.com.ar/<link>. Textos y estados
+// del mockup («El link de la tienda», vistas 1 a 3), con el estilo del
+// formulario.
+//
+// useRevisionLink pregunta a /api/tiendas/link si está libre: 400 ms después
+// de la última tecla, o enseguida (demora 0) al salir del campo, del nombre o
+// con Enter. Solo vale la última respuesta. Lo que se ve sin ir al servidor
+// (corto, solo números, reservado de la lista) se resuelve acá mismo.
+//
+// Esto solo avisa: la base vuelve a revisar el link al crear la tienda.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AVISOS_LINK, normalizarLink, problemaDeLink, tipoReservado } from '@/lib/linkTienda'
+import { inputClasses, ayudaClasses, fuenteAyuda } from '@/lib/estilosVendedor'
+
+// estado: vacio | revisando | disponible | en_uso | no_disponible | corto |
+//         numeros | largo | formato | sin_conexion | limite
+// link: el link al que corresponde el estado.
+export const REVISION_VACIA = { estado: 'vacio', link: '', sugerencias: [] }
+
+const DEMORA_MS = 400
+// Estados que se vuelven a pedir aunque el link no haya cambiado.
+const PARA_REINTENTAR = ['vacio', 'sin_conexion', 'limite']
+
+const AVISO_LIMITE = 'Revisaste muchos links seguidos. Esperá un rato y probá de nuevo.'
+
+export function useRevisionLink() {
+  const [revision, setRevision] = useState(REVISION_VACIA)
+  const actual = useRef(REVISION_VACIA)
+  const temporizador = useRef(null)
+  const pendiente = useRef(null)
+  const vuelta = useRef(0)
+
+  const poner = useCallback((r) => {
+    actual.current = r
+    setRevision(r)
+  }, [])
+
+  useEffect(() => () => clearTimeout(temporizador.current), [])
+
+  const consultar = useCallback(async (valor, nombre, silencioso, n) => {
+    const problema = problemaDeLink(valor)
+    if (problema) return poner({ estado: problema, link: valor, sugerencias: [] })
+    if (tipoReservado(valor)) return poner({ estado: 'no_disponible', link: valor, sugerencias: [] })
+
+    try {
+      const params = new URLSearchParams({ link: valor, nombre: nombre || '' })
+      const res = await fetch(`/api/tiendas/link?${params}`, { cache: 'no-store' })
+      if (n !== vuelta.current) return
+      if (res.status === 429) return poner({ estado: 'limite', link: valor, sugerencias: [] })
+      if (!res.ok) throw new Error(String(res.status))
+      const datos = await res.json()
+      if (n !== vuelta.current) return
+      let estado = datos.estado
+      // Un link que no pasa la moderación se ve como «no disponible»: no se
+      // dice por qué.
+      if (estado === 'invalido') estado = datos.motivo === 'moderacion' ? 'no_disponible' : (datos.motivo || 'formato')
+      poner({ estado, link: valor, sugerencias: Array.isArray(datos.sugerencias) ? datos.sugerencias : [] })
+    } catch {
+      if (n !== vuelta.current || silencioso) return
+      poner({ estado: 'sin_conexion', link: valor, sugerencias: [] })
+    }
+  }, [poner])
+
+  // valor: el link ya sin guion final. Opciones:
+  //   nombre     el nombre del emprendimiento (para la sugerencia con guiones)
+  //   demora     ms hasta preguntar (400 al escribir; 0 = enseguida)
+  //   silencioso no muestra «Revisando…» ni el error de conexión (deja el
+  //              aviso que hay: la vuelta al paso 1 por la carrera)
+  //   siCambio   no vuelve a preguntar si ese mismo link ya tiene respuesta
+  const revisar = useCallback((valor, { nombre = '', demora = DEMORA_MS, silencioso = false, siCambio = false } = {}) => {
+    const hecho = actual.current
+    if (siCambio && pendiente.current === null && hecho.link === valor && !PARA_REINTENTAR.includes(hecho.estado)) return
+
+    clearTimeout(temporizador.current)
+    const n = ++vuelta.current
+    if (!valor) {
+      pendiente.current = null
+      poner(REVISION_VACIA)
+      return
+    }
+    if (!silencioso) poner({ estado: 'revisando', link: valor, sugerencias: [] })
+    pendiente.current = valor
+    temporizador.current = setTimeout(() => {
+      pendiente.current = null
+      consultar(valor, nombre, silencioso, n)
+    }, demora)
+  }, [consultar, poner])
+
+  // Muestra un estado sin preguntar (lo que contestó la base al crear la tienda).
+  const mostrar = useCallback((r) => {
+    clearTimeout(temporizador.current)
+    vuelta.current++
+    pendiente.current = null
+    poner({ ...REVISION_VACIA, ...r })
+  }, [poner])
+
+  return { revision, revisar, mostrar }
+}
+
+const VERDE = '#1a7a4c'
+const ROJO = '#c2361f'
+
+function Aviso({ revision }) {
+  const { estado } = revision
+  if (estado === 'vacio') return null
+  if (estado === 'revisando') {
+    return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>Revisando…</p>
+  }
+  if (estado === 'disponible') {
+    return (
+      <>
+        <p className="m-0 text-[13px] font-medium" style={{ color: VERDE }}>✓ {AVISOS_LINK.disponible}</p>
+        <p className="m-0 text-[13px] rounded-lg bg-white px-3 py-2.5" style={{ border: '1px dashed rgba(10,10,10,0.2)', overflowWrap: 'anywhere' }}>
+          Tu tienda va a estar en <b className="font-semibold">bahiashops.com.ar/{revision.link}</b>
+        </p>
+      </>
+    )
+  }
+  if (estado === 'sin_conexion') {
+    return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>{AVISOS_LINK.sin_conexion}</p>
+  }
+  if (estado === 'limite') {
+    return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>{AVISO_LIMITE}</p>
+  }
+  const texto = AVISOS_LINK[estado] || AVISOS_LINK.formato
+  return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>✕ {texto}</p>
+}
+
+export default function CampoLink({ ref, link, revision, onEscribir, onSalir, onElegir }) {
+  const mal = ['en_uso', 'no_disponible', 'corto', 'numeros', 'largo', 'formato'].includes(revision.estado)
+  const bien = revision.estado === 'disponible'
+  const borde = mal ? '!border-red-400' : ''
+
+  return (
+    <div ref={ref} className="flex flex-col gap-1.5">
+      <label htmlFor="campo-link" className="text-sm text-[#0a0a0a]/60 font-light">¿Cómo querés que sea tu web? *</label>
+      {/* El prefijo es fijo: se escribe solo lo de después de la barra. */}
+      <div
+        className={`${inputClasses} flex items-stretch !p-0 overflow-hidden bg-white focus-within:border-[#0a0a0a] focus-within:ring-1 focus-within:ring-[#0a0a0a]/20 ${borde}`}
+        style={bien ? { borderColor: VERDE } : undefined}
+      >
+        <span className="flex items-center pl-3 text-[#0a0a0a]/50 whitespace-nowrap select-none" aria-hidden="true">
+          bahiashops.com.ar/
+        </span>
+        <input
+          id="campo-link"
+          type="text"
+          value={link}
+          maxLength={60}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-describedby="ayuda-link aviso-link"
+          aria-invalid={mal || undefined}
+          onChange={(e) => onEscribir(normalizarLink(e.target.value))}
+          onBlur={onSalir}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSalir() } }}
+          className="flex-1 min-w-0 py-2.5 pr-3 pl-px bg-transparent outline-none border-0"
+        />
+      </div>
+      <span id="ayuda-link" className={ayudaClasses} style={fuenteAyuda}>
+        Te recomendamos que pongas el nombre de tu proyecto y que no lo cambies.
+      </span>
+      <div id="aviso-link" aria-live="polite" className="flex flex-col gap-1.5">
+        <Aviso revision={revision} />
+        {revision.estado === 'en_uso' && revision.sugerencias.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+            <span style={{ opacity: 0.6 }}>Probá con:</span>
+            {revision.sugerencias.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onElegir(s)}
+                className="rounded-full border border-[#0a0a0a]/20 bg-white px-[11px] py-[5px] text-[13px] cursor-pointer hover:border-[#0a0a0a] transition-colors"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
