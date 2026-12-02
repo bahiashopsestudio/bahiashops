@@ -16,6 +16,7 @@ import {
   GRIS, BORDE, FUENTE_TEXTO, TABLA,
   escapar, pesos, negrita, plantilla, lineaAzul, tituloTexto, parrafo, tarjeta, boton, filaMonto, enviarPorResend,
 } from '@/lib/mailBase'
+import { urlTienda } from '@/lib/linkTienda'
 
 // El texto de un error sin ninguna dirección de mail (lo que devuelve Resend o
 // un fallo de red puede traerla, y el log no es lugar para ella).
@@ -134,7 +135,7 @@ export function armarMailCuentaCambiada({ pedidoId, tienda, slugTienda = null, a
   const nombreTienda = String(tienda ?? '').trim() || 'la tienda'
   const nombreApodo = String(apodo ?? '').trim()
   const slug = String(slugTienda ?? '').trim()
-  const linkTienda = slug ? `${SITIO_URL}/tienda/${encodeURIComponent(slug)}` : SITIO_URL
+  const linkTienda = slug ? urlTienda(slug) : SITIO_URL
   const lista = Array.isArray(items) ? items : []
 
   const asunto = `Tu pedido en ${nombreTienda} fue cancelado`

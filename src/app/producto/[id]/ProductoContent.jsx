@@ -13,6 +13,7 @@ import { textoPuntajeCorto } from '@/lib/resenas'
 import { pideVariante, nombreVariante } from '@/lib/variantes'
 import BotonFavorito from '@/components/BotonFavorito'
 import ModalDenuncia from '@/components/ModalDenuncia'
+import { rutaTienda } from '@/lib/linkTienda'
 
 const MENU_CATEGORIAS = [
   'moda', 'belleza-y-bienestar', 'joyeria-y-accesorios',
@@ -254,7 +255,7 @@ export default function PaginaProducto() {
                   <p className="m-0 text-sm font-light text-[#0a0a0a]/45">
                     Vendido por{' '}
                     <Link
-                      href={`/tienda/${vendedor.slug}`}
+                      href={rutaTienda(vendedor.slug)}
                       className="font-semibold text-[#0a0a0a]/80 hover:text-[#0a0a0a] transition underline underline-offset-2"
                     >
                       {vendedor.nombre_negocio}

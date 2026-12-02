@@ -14,6 +14,7 @@ import Buscador from '@/components/Buscador'
 import BotonFavorito from '@/components/BotonFavorito'
 import BarraFiltros from '@/components/BarraFiltros'
 import { textoPuntajeTarjeta } from '@/lib/resenas'
+import { rutaTienda } from '@/lib/linkTienda'
 
 const MENU_CATEGORIAS = ['moda','belleza-y-bienestar','joyeria-y-accesorios','hogar-y-deco','artes-y-oficios','bebes-y-maternidad','juegos-y-juguetes','mascotas','libros','deporte','vintage']
 
@@ -175,7 +176,7 @@ function BuscarContenido() {
                   {tiendas.map((t) => (
                     <Link
                       key={t.id}
-                      href={`/tienda/${t.slug}`}
+                      href={rutaTienda(t.slug)}
                       className="shrink-0 flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#0a0a0a]/5 hover:border-[#0a0a0a]/15 transition w-64"
                     >
                       <div className="w-10 h-10 rounded-xl bg-[#ECEAE3] shrink-0 overflow-hidden">

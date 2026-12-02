@@ -17,10 +17,11 @@
 
 import { SITIO_URL } from '@/lib/sitio'
 import { VIGENCIA_MARCA_MS } from '@/lib/comision'
+import { rutaTienda } from '@/lib/linkTienda'
 
 export const CLAVE_MARCA_LINK = 'bahiashops_link_tienda'
 
-// El parámetro y su valor: /tienda/<slug>?de=tienda.
+// El parámetro y su valor: /<slug>?de=tienda.
 export const PARAMETRO_LINK = 'de'
 export const VALOR_LINK = 'tienda'
 
@@ -75,11 +76,11 @@ export function marcaDe(almacen, vendedorId, ahoraMs) {
 }
 
 // El link propio, para copiar.
-//   linkPropio({ slug })        → https://bahiashops.com.ar/tienda/<slug>?de=tienda
+//   linkPropio({ slug })        → https://bahiashops.com.ar/<slug>?de=tienda
 //   linkPropio({ productoId })  → https://bahiashops.com.ar/producto/<id>?de=tienda
 export function linkPropio({ slug, productoId } = {}) {
   const ruta = productoId !== undefined && productoId !== null
     ? `/producto/${encodeURIComponent(productoId)}`
-    : `/tienda/${encodeURIComponent(slug)}`
+    : rutaTienda(slug)
   return `${SITIO_URL}${ruta}?${PARAMETRO_LINK}=${VALOR_LINK}`
 }

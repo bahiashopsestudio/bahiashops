@@ -23,7 +23,7 @@ export function soloVendedoresPublicados(query) {
     .is('pausada_en', null)
 }
 
-// La ficha de una tienda (/tienda/[slug]): también la de una tienda pausada,
+// La ficha de una tienda (/<link>, src/app/[slug]): también la de una tienda pausada,
 // que se muestra con el cartel de pausa y sin productos. Una cerrada no.
 export function soloVendedoresConFicha(query) {
   return query

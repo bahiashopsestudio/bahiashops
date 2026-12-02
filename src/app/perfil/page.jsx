@@ -12,6 +12,7 @@ import PreguntaFuncion from '@/components/PreguntaFuncion'
 import { validarApodo, avisarApodoCambiado, cambioDeApodo } from '@/lib/apodos'
 import { fechaLarga } from '@/lib/fechas'
 import { cerrarSesion } from '@/lib/datosDelNavegador'
+import { rutaTienda } from '@/lib/linkTienda'
 
 const MENU_CATEGORIAS = ['moda','belleza-y-bienestar','joyeria-y-accesorios','hogar-y-deco','artes-y-oficios','bebes-y-maternidad','juegos-y-juguetes','mascotas','libros','deporte','vintage']
 
@@ -287,7 +288,7 @@ export default function PerfilPage() {
 
               {vendedorSlug && (
                 <Link
-                  href={`/tienda/${vendedorSlug}`}
+                  href={rutaTienda(vendedorSlug)}
                   className="flex items-center gap-3 px-5 py-4 border-t border-[#0a0a0a]/5 hover:bg-red-50 transition"
                 >
                   <span className="w-5 h-5 flex items-center justify-center shrink-0 text-[#4164fe]">

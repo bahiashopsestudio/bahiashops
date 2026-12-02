@@ -15,6 +15,22 @@
 // persona no llegue al final del alta con un link que la base va a rechazar.
 // ─────────────────────────────────────────────────────────────────────────
 
+// Import relativo (no '@/lib/sitio'): así este archivo también se puede
+// importar desde los scripts de prueba sin el cargador del alias.
+import { SITIO_URL } from './sitio.js'
+
+// La dirección de la tienda. Única forma de armarla en todo el sitio: los
+// links, los mails, el sitemap y la canónica pasan por acá.
+//   rutaTienda('ludomestica') → /ludomestica
+//   urlTienda('ludomestica')  → https://bahiashops.com.ar/ludomestica
+export function rutaTienda(link) {
+  return `/${encodeURIComponent(String(link ?? ''))}`
+}
+
+export function urlTienda(link, base = SITIO_URL) {
+  return `${base}${rutaTienda(link)}`
+}
+
 export const LARGO_MINIMO_LINK = 3
 export const LARGO_MAXIMO_LINK = 60
 export const FORMATO_LINK = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -131,6 +147,31 @@ const TIPO = new Map([
 // 'ruta' | 'reservado' | null
 export function tipoReservado(link) {
   return TIPO.get(String(link ?? '')) ?? null
+}
+
+// ¿Puede ser el link de una tienda? Sin consultar la base: con formato
+// válido y que no sea una ruta del sitio. Un 'reservado' sí puede (lo asigna
+// el admin). La página de la tienda responde 404 sin ir a la base si no.
+export function puedeSerTienda(link) {
+  return typeof link === 'string' && !problemaDeLink(link) && tipoReservado(link) !== 'ruta'
+}
+
+// Un link escrito "a mano": /Ludomestica (el celular pone mayúscula a la
+// primera letra), /ludoméstica, /Ñandú. Si tiene mayúsculas, tildes o ñ (o
+// cualquier letra fuera de a-z) y, pasado por el mismo normalizado del alta,
+// queda un link válido y distinto, devuelve ese link; si no, null. La página
+// de la tienda redirige ahí (308) y después decide como siempre: si no hay
+// tienda, 404.
+//   linkCorregido('Ludomestica')  → 'ludomestica'
+//   linkCorregido('OFICIAL')      → 'oficial'
+//   linkCorregido('ludomestica')  → null (ya está bien)
+//   linkCorregido('pan_de')       → null (no es mayúscula, tilde ni ñ)
+export function linkCorregido(link) {
+  const texto = String(link ?? '')
+  if (!/[A-Z]|[^\x00-\x7f]/.test(texto)) return null
+  const normalizado = linkDesdeNombre(texto)
+  if (normalizado === texto || problemaDeLink(normalizado)) return null
+  return normalizado
 }
 
 // Qué dice un error de la base al crear la tienda sobre el link:

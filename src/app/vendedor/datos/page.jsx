@@ -190,7 +190,7 @@ export default function MisDatosVendedorPage() {
     else if (nuevoMail === mailAnterior || nuevoMail === emailConfirmado) mailAGuardar = nuevoMail
     const mailSinConfirmar = usarOtroEmail && mailAGuardar === undefined
 
-    // El slug no se regenera al renombrar: la tienda ya está publicada en /tienda/<slug>
+    // El slug no se regenera al renombrar: la tienda ya está publicada en /<slug>
     const { error: errorUpdate } = await supabase
       .from('vendedores')
       .update({

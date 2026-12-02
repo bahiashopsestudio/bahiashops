@@ -35,6 +35,7 @@ import {
   MENSAJES_GESTOS, buildStyle, centro, partir, soportaWebGL,
 } from '@/lib/mapaEstilo'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { rutaTienda } from '@/lib/linkTienda'
 
 const DEMORA_CIERRE_MS = 150
 // La vista con que arranca el mapa (la del mockup).
@@ -84,7 +85,7 @@ function FichaTienda({ v, nombreBarrio, zona = false, compacta = false }) {
         </p>
       )}
       <Link
-        href={`/tienda/${v.slug}`}
+        href={rutaTienda(v.slug)}
         style={{
           display: 'inline-block', color: '#4164fe',
           fontSize: '12px', fontWeight: 600, textDecoration: 'none',

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { SITIO_URL } from '@/lib/sitio'
 import { soloProductosPublicados, soloVendedoresPublicados } from '@/lib/vendedoresPublicos'
+import { rutaTienda } from '@/lib/linkTienda'
 
 // /sitemap.xml: lo que Google puede recorrer. Se lee como visitante anónimo
 // (anon key, sujeto a RLS, sin sesión): si un visitante no lo ve, no va.
@@ -53,7 +54,7 @@ export default async function sitemap() {
     ...conSlug('/categoria', categorias),
     ...conSlug('/valor', valores),
     ...conSlug('/coleccion', colecciones),
-    ...conSlug('/tienda', tiendas),
+    ...tiendas.filter((t) => t.slug).map((t) => url(rutaTienda(t.slug))),
     ...productos.map((p) => url(`/producto/${p.id}`)),
   ]
 }

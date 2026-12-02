@@ -2,6 +2,7 @@
 // El envío vive en la ruta de administración: acá solo se arma el contenido.
 
 import { EMAIL_CONTACTO, REMITENTE_CONTACTO } from '@/lib/contacto'
+import { urlTienda } from '@/lib/linkTienda'
 
 const BASE_ESTILO = 'font-family: sans-serif; max-width: 520px; color: #0a0a0a; line-height: 1.6;'
 const ESTILO_BOTON =
@@ -24,7 +25,7 @@ export function mailAprobado({ nombreNegocio, slug, baseUrl }) {
       <div style="${BASE_ESTILO}">
         <p>¡Hola! Revisamos tu emprendimiento y tu tienda ya está publicada.</p>
         <p>Desde ahora cualquiera en Bahía Blanca puede encontrarte, ver tus productos y comprarte.</p>
-        <a href="${baseUrl}/tienda/${encodeURIComponent(slug)}" style="${ESTILO_BOTON}">Ver mi tienda</a>
+        <a href="${urlTienda(slug, baseUrl)}" style="${ESTILO_BOTON}">Ver mi tienda</a>
         <p>Si querés sumar más productos o cambiar algo, entrá a tu panel cuando quieras.</p>
         <p style="${ESTILO_PIE}">
           ${escapar(nombreNegocio)} · Bahía Shops<br />
@@ -95,7 +96,7 @@ export function mailDesbloqueado({ nombreNegocio, slug, baseUrl }) {
       <div style="${BASE_ESTILO}">
         <p>¡Hola! Tu tienda volvió a estar publicada en Bahía Shops.</p>
         <p>Ya se puede encontrar de nuevo, con todos tus productos tal como los tenías.</p>
-        <a href="${baseUrl}/tienda/${encodeURIComponent(slug)}" style="${ESTILO_BOTON}">Ver mi tienda</a>
+        <a href="${urlTienda(slug, baseUrl)}" style="${ESTILO_BOTON}">Ver mi tienda</a>
         <p style="${ESTILO_PIE}">
           ${escapar(nombreNegocio)} · Bahía Shops<br />
           Escribinos a <a href="mailto:${EMAIL_CONTACTO}" style="color:#999;">${EMAIL_CONTACTO}</a> si necesitás una mano.

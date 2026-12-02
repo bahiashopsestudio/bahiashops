@@ -20,10 +20,18 @@ const nextConfig = {
   // /login y /registro ya no son pantallas: la única puerta es /entrar. Los
   // links viejos (mails, favoritos del navegador) siguen andando. La query que
   // traen (next, motivo, error) pasa sola al destino; modo abre la pestaña.
+  //
+  // Las tiendas se mudaron de /tienda/<link> a /<link> (src/app/[slug]). La
+  // dirección vieja sigue andando para siempre (308: Google pasa la página a
+  // la nueva). La query viaja sola, así que ?de=tienda (la marca del link
+  // propio) llega intacta. /tienda sola nunca fue una página: va al mapa de
+  // tiendas, como temporal por si algún día vuelve a ser algo.
   async redirects() {
     return [
       { source: '/login', destination: '/entrar?modo=cuenta', permanent: false },
       { source: '/registro', destination: '/entrar?modo=nuevo', permanent: false },
+      { source: '/tienda/:slug', destination: '/:slug', permanent: true },
+      { source: '/tienda', destination: '/mapa', permanent: false },
     ];
   },
 };

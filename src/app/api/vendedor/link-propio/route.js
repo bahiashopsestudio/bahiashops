@@ -3,7 +3,7 @@
 //
 //   GET -> { link, ventasPorLink, vendidoPorLink, ahorro, especial }
 //
-//   link            /tienda/<slug>?de=tienda (src/lib/marcaLink.js)
+//   link            /<slug>?de=tienda (src/lib/marcaLink.js)
 //   ventasPorLink   pedidos que llegaron por el link y se pagaron
 //   vendidoPorLink  la suma de sus productos (sin el envío)
 //   ahorro          lo que hubiera pagado al 5% menos lo que pagó, en esos

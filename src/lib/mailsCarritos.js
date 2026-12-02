@@ -9,12 +9,12 @@
 // src/app/api/vendedor/pedidos/recordar/route.js.
 
 import { EMAIL_CONTACTO } from '@/lib/contacto'
-import { SITIO_URL } from '@/lib/sitio'
 import {
   FUENTE_TEXTO, GRIS, BORDE, TABLA,
   escapar, pesos, plantilla, lineaAzul, tituloTexto, parrafo,
   tarjeta, boton, filaMonto,
 } from '@/lib/mailBase'
+import { urlTienda } from '@/lib/linkTienda'
 
 function descripcionItem(item) {
   return `${item.cantidad} × ${item.nombre}${item.variante ? ` · ${item.variante}` : ''}`
@@ -34,7 +34,7 @@ const PIE_LEGAL = [
 
 export function armarMailRecordatorio({ tienda, slugTienda, apodo, items }) {
   const asunto = `Tu carrito en ${tienda} te espera`
-  const linkTienda = `${SITIO_URL}/tienda/${encodeURIComponent(slugTienda)}`
+  const linkTienda = urlTienda(slugTienda)
   const lista = items || []
   const saludo = `Hola${apodo ? ` ${apodo}` : ''}. Vimos que estuviste mirando algo en ${tienda} y no llegaste a completar tu compra.`
 

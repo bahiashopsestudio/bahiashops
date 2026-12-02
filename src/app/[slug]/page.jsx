@@ -1,38 +1,52 @@
 import { createClient } from '@/lib/supabase/server'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin'
-import { soloVendedoresConFicha, tiendaPausada } from '@/lib/vendedoresPublicos'
+import { tiendaPausada } from '@/lib/vendedoresPublicos'
 import { resenasPublicadas } from '@/lib/resenasServidor'
 import { puntajeDe } from '@/lib/resenas'
+import { rutaTienda, linkCorregido } from '@/lib/linkTienda'
+import { resolverLink, CAMPOS_TIENDA } from '@/lib/resolverLink'
 import TiendaContent from './TiendaContent'
 import TiendaPausada from './TiendaPausada'
 import MarcaLinkTienda from '@/components/MarcaLinkTienda'
 
-// puntaje: cantidad y promedio de las reseñas publicadas (migración 037,
-// lectura pública). Sin reseñas, la tienda no tiene fila y llega null.
-const CAMPOS = `
-  id, nombre_negocio, slug, descripcion_corta, descripcion_larga,
-  logo_url, portada_url, horarios_texto_libre, estado_validacion, bloqueado, pausada_en, mensaje_pausa,
-  barrio:barrios(nombre),
-  categoria:categorias(nombre, slug),
-  puntaje:puntajes_tiendas(cantidad, promedio)
-`
+// La ficha de cada tienda: bahiashops.com.ar/<link>.
+//
+// Está en la raíz de src/app, fuera de (home): ningún loading.jsx ni Suspense
+// por encima, para que notFound() responda un 404 de verdad (con un loading,
+// la respuesta ya salió con 200 cuando se sabe que no existe). Las carpetas
+// fijas del sitio (/mapa, /vendedor...) le ganan a esta; resolverLink ni
+// consulta la base para esos nombres ni para un link fuera de formato.
+//
+// /tienda/<link> redirige acá (next.config.mjs).
+
+// El link tal como vino en la dirección, sin %: /ludom%C3%A9stica → ludoméstica.
+function linkEscrito(slug) {
+  try {
+    return decodeURIComponent(slug)
+  } catch {
+    return slug
+  }
+}
+
+// La consulta (?de=tienda, ?preview=1...) para llevarla al link corregido.
+function consulta(parametros) {
+  const busqueda = new URLSearchParams()
+  for (const [clave, valor] of Object.entries(parametros || {})) {
+    for (const v of [].concat(valor ?? [])) busqueda.append(clave, v)
+  }
+  const texto = busqueda.toString()
+  return texto ? `?${texto}` : ''
+}
 
 // ── SEO ──
 export async function generateMetadata({ params }) {
   const { slug } = await params
-  const supabase = await createClient()
-  const { data, error } = await soloVendedoresConFicha(
-    supabase
-      .from('vendedores')
-      .select('nombre_negocio, descripcion_corta, pausada_en')
-      .eq('slug', slug)
-  ).maybeSingle()
-  if (error) console.error('[tienda/metadata-vendedor]', error.message)
+  const { tienda } = await resolverLink(slug)
 
   // Una tienda sin publicar o bloqueada no expone su nombre ni se indexa, ni
   // siquiera cuando el admin la está previsualizando.
-  if (!data) {
+  if (!tienda) {
     return {
       title: 'Tienda no encontrada — Bahía Shops',
       robots: { index: false, follow: false },
@@ -41,40 +55,43 @@ export async function generateMetadata({ params }) {
 
   // Una tienda pausada muestra su ficha con el cartel, pero no se indexa: no
   // vende, y puede quedar así para siempre (cierre definitivo).
-  if (tiendaPausada(data)) {
+  if (tiendaPausada(tienda)) {
     return {
-      title: `${data.nombre_negocio} — Bahía Shops`,
+      title: `${tienda.nombre_negocio} — Bahía Shops`,
       robots: { index: false, follow: false },
     }
   }
 
   return {
-    title: `${data.nombre_negocio} — Bahía Shops`,
-    description: data.descripcion_corta,
+    title: `${tienda.nombre_negocio} — Bahía Shops`,
+    description: tienda.descripcion_corta,
     // La dirección oficial de esta tienda, sin www. Sólo la declaran las
     // tiendas que existen: arriba, sin fila, se sale con noindex y sin
     // canónica, porque no hay página oficial que señalar.
-    alternates: { canonical: `/tienda/${encodeURIComponent(slug)}` },
+    alternates: { canonical: rutaTienda(tienda.slug) },
   }
 }
 
 // ── PÁGINA ──
 export default async function TiendaPage({ params, searchParams }) {
   const { slug } = await params
-  const { preview } = await searchParams
-  const supabase = await createClient()
+  const parametros = await searchParams
+  const { preview } = parametros
+
+  // Escrito con mayúsculas, tildes o ñ (/Ludomestica, /ludoméstica): 308 al
+  // link normalizado, con la misma consulta. Ahí se decide como siempre (si
+  // no hay tienda, 404: /OFICIAL → /oficial → 404).
+  const corregido = linkCorregido(linkEscrito(slug))
+  if (corregido) permanentRedirect(`${rutaTienda(corregido)}${consulta(parametros)}`)
+
+  // Fuera de formato o una ruta del sitio: 404 sin consultar la base.
+  const { tienda: publicada, consultada } = await resolverLink(slug)
+  if (!consultada) notFound()
 
   // Vista normal: sólo tiendas publicadas, no bloqueadas y no cerradas. Para
   // el visitante esas situaciones son la misma: el 404 de siempre, sin decir
   // cuál es. Una tienda PAUSADA sí tiene ficha: la del cartel, sin productos.
-  const { data: publicada, error: errorPublicada } = await soloVendedoresConFicha(
-    supabase
-      .from('vendedores')
-      .select(CAMPOS)
-      .eq('slug', slug)
-  ).maybeSingle()
-  if (errorPublicada) console.error('[tienda/vendedor]', errorPublicada.message)
-
+  const supabase = await createClient()
   let vendedor = publicada
   let esPrevisualizacion = false
 
@@ -84,15 +101,17 @@ export default async function TiendaPage({ params, searchParams }) {
   //
   // Importante: la lectura va con service role. El cliente de sesión está
   // sujeto a RLS, que no le deja ver las tiendas sin aprobar de otros — ni
-  // siquiera al admin.
+  // siquiera al admin. Solo abiertas: una cerrada conserva su link, y puede
+  // haber otra abierta con el mismo (maybeSingle fallaría con las dos).
   if (!vendedor && preview) {
     const admin_user = await verificarAdmin()
     if (admin_user) {
       const admin = getServiceRoleClient()
       const { data: sinAprobar, error: errorSinAprobar } = await admin
         .from('vendedores')
-        .select(CAMPOS)
+        .select(CAMPOS_TIENDA)
         .eq('slug', slug)
+        .is('cerrada_en', null)
         .maybeSingle()
       if (errorSinAprobar) console.error('[tienda/vendedor-preview]', errorSinAprobar.message)
       if (sinAprobar) {

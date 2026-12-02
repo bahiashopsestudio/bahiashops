@@ -18,6 +18,7 @@ import { linkWhatsApp } from '@/lib/telefono'
 import { formatearMonto } from '@/lib/montos'
 import { estadoDeResena } from '@/lib/resenas'
 import { EtiquetaFranja, BotonDejarResena, TextoEstadoResena, TuResena, FormularioResena } from '@/components/ResenaPedido'
+import { rutaTienda } from '@/lib/linkTienda'
 
 // Lo que costó la entrega, al lado del método: "Envío a tu zona: $2.500",
 // "Gratis", "A coordinar". A quien compra no se le muestran zonas ni
@@ -535,7 +536,7 @@ export default function MisPedidosPage() {
                               {compraste && <p className="m-0 text-xs text-[#0a0a0a]/40 font-light">{compraste}</p>}
                               {/* El enlace, sólo si la tienda sigue publicada. */}
                               {!tiendaCerrada && pedido.vendedor?.slug && (
-                                <Link href={`/tienda/${pedido.vendedor.slug}`}
+                                <Link href={rutaTienda(pedido.vendedor.slug)}
                                   className="text-xs text-[#0a0a0a]/50 underline underline-offset-2 hover:text-[#0a0a0a]">
                                   Ver la tienda
                                 </Link>

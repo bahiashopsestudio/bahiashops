@@ -288,7 +288,7 @@ ok(compradores.length === 2 && compradores.some((m) => m.para === 'ana@correo.te
 ok(!compradores.some((m) => /invalid/.test(m.para)), 'la cuenta cerrada (.invalid) no recibe mail')
 const mailAna = compradores.find((m) => m.para === 'ana@correo.test')
 ok(mailAna.asunto === 'Tu pedido en Ludoméstica fue cancelado', `asunto: "${mailAna.asunto}"`)
-ok(/Hola Nutria Curiosa\./.test(mailAna.texto) && /2 × Taza esmaltada · Azul/.test(mailAna.texto) && /tienda\/ludomestica/.test(mailAna.texto), 'con el apodo, lo que había pedido y el link a la tienda')
+ok(/Hola Nutria Curiosa\./.test(mailAna.texto) && /2 × Taza esmaltada · Azul/.test(mailAna.texto) && /https:\/\/bahiashops\.com\.ar\/ludomestica\b/.test(mailAna.texto), 'con el apodo, lo que había pedido y el link a la tienda')
 ok(mailAna.desde === 'Bahía Shops <no-reply@bahiashops.com.ar>' && mailAna.responderA === 'hola@bahiashops.com.ar', 'sale de no-reply y se responde a hola@')
 const mail = mailAlVendedor(f)
 ok(!!mail && mail.asunto === 'Cambiaste la cuenta de MercadoPago de Ludoméstica', 'mail "Cambiaste la cuenta…" al vendedor')

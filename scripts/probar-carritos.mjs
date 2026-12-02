@@ -64,9 +64,9 @@ ok(mail.asunto === 'Tu carrito en Tienda <Prueba> & Co te espera', 'el asunto no
 ok(/^<!DOCTYPE html>|<html/i.test(mail.html) && mail.html.includes('</html>'), 'el HTML es un documento completo')
 ok(mail.html.includes('Tienda &lt;Prueba&gt; &amp; Co') && !mail.html.includes('<Prueba>'), 'el nombre de la tienda va escapado')
 ok(!mail.html.includes('&amp;lt;'), 'sin doble escape')
-ok(mail.html.includes('https://bahiashops.com.ar/tienda/tienda-prueba'), 'el botón lleva a la tienda')
+ok(mail.html.includes('https://bahiashops.com.ar/tienda-prueba'), 'el botón lleva a la tienda')
 ok(mail.html.includes('2 × Remera oversize · Talle M') && mail.html.includes('$ 14.500') && mail.html.includes('$ 8.900'), 'los productos y sus montos')
-ok(mail.texto.includes('Hola rosa.') && mail.texto.includes('Volver a la tienda: https://bahiashops.com.ar/tienda/tienda-prueba'), 'el texto plano tiene el saludo y el link')
+ok(mail.texto.includes('Hola rosa.') && mail.texto.includes('Volver a la tienda: https://bahiashops.com.ar/tienda-prueba'), 'el texto plano tiene el saludo y el link')
 
 console.log('\n5. El pie legal (retiro o bloqueo de los datos)')
 for (const [nombre, contenido] of [['HTML', mail.html], ['texto', mail.texto]]) {

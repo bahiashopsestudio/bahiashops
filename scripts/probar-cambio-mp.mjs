@@ -85,8 +85,8 @@ ok(m.html.includes('LO QUE HABÍAS PEDIDO') && m.texto.includes('LO QUE HABÍAS 
 ok(m.html.includes('2 × Taza esmaltada · Azul') && m.html.includes('$ 13.000'), 'cada producto con cantidad, variante y subtotal')
 ok(m.texto.includes('1 × Plato playo: $ 9.800') && m.texto.includes('Envío: $ 2.500') && m.texto.includes('Total: $ 25.300'), 'texto plano con productos, envío y total')
 ok(m.texto.includes('Si te interesa volver a comprar, podés visitar la tienda y hacer un pedido nuevo cuando tenga los pagos habilitados.'), 'párrafo para volver a comprar')
-ok(m.html.includes('Ver la tienda') && m.html.includes('https://bahiashops.com.ar/tienda/ceramica-del-puerto'), 'botón "Ver la tienda" al link de la tienda')
-ok(m.texto.includes('Ver la tienda: https://bahiashops.com.ar/tienda/ceramica-del-puerto'), 'y el link en el texto plano')
+ok(m.html.includes('Ver la tienda') && m.html.includes('https://bahiashops.com.ar/ceramica-del-puerto'), 'botón "Ver la tienda" al link de la tienda')
+ok(m.texto.includes('Ver la tienda: https://bahiashops.com.ar/ceramica-del-puerto'), 'y el link en el texto plano')
 
 console.log('\n3. El pie legal')
 ok(m.html.includes('retiro o bloqueo de tus datos') && m.html.includes('href="mailto:hola@bahiashops.com.ar"'), 'HTML: retiro o bloqueo, con el mailto a hola@')
@@ -99,7 +99,7 @@ ok(!m.html.includes('LO QUE HABÍAS PEDIDO') && !m.texto.includes('LO QUE HABÍA
 ok(m.texto.includes('Hola. Tu pedido en'), 'sin apodo: "Hola."')
 ok(m.html.includes('retiro o bloqueo de tus datos'), 'el pie va igual')
 m = armarMailCuentaCambiada({ pedidoId: 8, tienda: 'X', slugTienda: null, items: undefined })
-ok(m.html.includes('href="https://bahiashops.com.ar"') && !m.html.includes('/tienda/'), 'sin slug: el botón va al sitio')
+ok(m.html.includes('href="https://bahiashops.com.ar"') && !m.html.includes('/undefined') && !m.html.includes('/null'), 'sin slug: el botón va al sitio')
 
 console.log('\n4. Escapado')
 const TIENDA_MALA = '<b>Lo de "Pepa" & Co</b>'
@@ -111,7 +111,7 @@ ok(!m.html.includes('<b>Lo de') && m.html.includes('&lt;b&gt;Lo de &quot;Pepa&qu
 ok(m.html.includes('<title>Tu pedido en &lt;b&gt;Lo de &quot;Pepa&quot; &amp; Co&lt;/b&gt; fue cancelado</title>'), 'y en el título del HTML')
 ok(!m.html.includes('<script>') && m.html.includes('Zorro &lt;script&gt;'), 'el apodo se escapa')
 ok(m.html.includes('Mate &quot;imperial&quot; &lt;XL&gt; · Rojo &amp; negro'), 'los productos se escapan')
-ok(m.html.includes('/tienda/pepa%22%3E%3Cscript%3E'), 'el slug va codificado en el link')
+ok(m.html.includes('https://bahiashops.com.ar/pepa%22%3E%3Cscript%3E'), 'el slug va codificado en el link')
 ok(m.asunto === `Tu pedido en ${TIENDA_MALA} fue cancelado` && m.texto.includes(TIENDA_MALA), 'el asunto y el texto plano van tal cual (no son HTML)')
 
 console.log('\n5. Mails al vendedor')

@@ -1,6 +1,8 @@
 // Prueba el link de la tienda (src/lib/linkTienda.js): cómo se arma desde el
 // nombre, las reglas, los avisos de la base y que la lista de reservados sea
 // la misma en el código, en las carpetas del sitio y en la migración 069.
+// Desde la Tanda 1, además: la dirección bahiashops.com.ar/<link>, las
+// redirecciones de /tienda y que robots.txt no tape tiendas.
 //
 //   npm run probar:link-tienda
 //
@@ -113,6 +115,79 @@ const errores = [
 for (const [error, esperado] of errores) {
   ok(problemaDelLinkEnLaBase(error) === esperado, `${error ? `${error.code} ${error.message.slice(0, 50)}` : "sin error"} → ${esperado ?? "no es del link"}`)
 }
+
+console.log("\n8. La dirección de la tienda: bahiashops.com.ar/<link>")
+const { rutaTienda, urlTienda, puedeSerTienda } = await import("../src/lib/linkTienda.js")
+ok(rutaTienda("ludomestica") === "/ludomestica", "rutaTienda: /ludomestica")
+ok(urlTienda("ludomestica") === "https://bahiashops.com.ar/ludomestica", "urlTienda: https://bahiashops.com.ar/ludomestica")
+ok(urlTienda("x", "http://localhost:3000") === "http://localhost:3000/x", "urlTienda con otra base (mails de validación)")
+ok(rutaTienda('pepa"><script>') === "/pepa%22%3E%3Cscript%3E", "el link va codificado")
+for (const [link, esperado] of [
+  ["ludomestica", true], ["bahia-shops-prueba", true], ["oficial", true],
+  ["mapa", false], ["tienda", false], ["vendedor", false], ["xx", false], ["favicon.ico", false],
+  ["Ludomestica", false], ["123", false], [undefined, false],
+]) {
+  ok(puedeSerTienda(link) === esperado, `${link}: ${esperado ? "se busca en la base" : "404 sin consultar"}`)
+}
+
+console.log("\n9. Ningún link a /tienda/ en el código, y las redirecciones")
+const conTienda = []
+for (const d of readdirSync(new URL("../src/", import.meta.url), { recursive: true })) {
+  if (!/\.(js|jsx|mjs)$/.test(d)) continue
+  const texto = readFileSync(new URL(`../src/${d.replace(/\\/g, "/")}`, import.meta.url), "utf8")
+  if (/[`'"]\/tienda\/|\/tienda\/\$\{/.test(texto)) conTienda.push(d)
+}
+ok(conTienda.length === 0, `src/ no arma links a /tienda/${conTienda.length ? `: ${conTienda.join(", ")}` : ""}`)
+ok(!readdirSync(new URL("../src/app/", import.meta.url)).includes("tienda"), "la carpeta src/app/tienda ya no existe")
+ok(readdirSync(new URL("../src/app/", import.meta.url)).includes("[slug]"), "src/app/[slug] existe")
+ok(/source:\s*'\/tienda\/:slug',\s*destination:\s*'\/:slug',\s*permanent:\s*true/.test(config), "/tienda/:slug → /:slug, permanente (308)")
+ok(/source:\s*'\/tienda',\s*destination:\s*'\/mapa',\s*permanent:\s*false/.test(config), "/tienda → /mapa, temporal (307)")
+// Ningún loading.jsx por encima de [slug]: solo el layout raíz.
+const raiz = readdirSync(new URL("../src/app/", import.meta.url))
+ok(!raiz.some((n) => /^loading\.(js|jsx|tsx?)$/.test(n)), "no hay loading en la raíz de src/app (404 real)")
+ok(!/Suspense/.test(readFileSync(new URL("../src/app/layout.js", import.meta.url), "utf8")), "el layout raíz no tiene Suspense")
+
+console.log("\n10. robots.txt: las pantallas privadas no tapan tiendas")
+const robots = readFileSync(new URL("../src/app/robots.js", import.meta.url), "utf8")
+const pantallas = [...robots.slice(robots.indexOf("PANTALLAS_PRIVADAS = ["), robots.indexOf("]", robots.indexOf("PANTALLAS_PRIVADAS = ["))).matchAll(/'(\/[a-z-]+)'/g)].map((m) => m[1])
+ok(/flatMap\(\(ruta\) => \[`\$\{ruta\}\$`, `\$\{ruta\}\?`, `\$\{ruta\}\/`\]\)/.test(robots), "cada pantalla va como ruta$, ruta? y ruta/")
+const reglas2 = [...pantallas.flatMap((r) => [`${r}$`, `${r}?`, `${r}/`]), "/api/", "/auth/", "/buscar?"]
+// Como Google: prefijo, y $ = fin de la dirección.
+const tapa = (ruta) => reglas2.some((r) => r.endsWith("$") ? ruta === r.slice(0, -1) : ruta.startsWith(r))
+for (const ruta of ["/compra", "/compra/123", "/checkout?vendedor=15", "/bienvenida?next=/", "/vendedor", "/vendedor/panel", "/perfil", "/admin/vendedores", "/api/x", "/buscar?q=a"]) {
+  ok(tapa(ruta), `tapa ${ruta}`)
+}
+for (const ruta of ["/comprasdelbarrio", "/vendedora-de-flores", "/perfiles-de-aluminio", "/administracion-de-consorcios", "/carritos-de-mate", "/ludomestica"]) {
+  ok(!tapa(ruta), `no tapa ${ruta}`)
+}
+ok(pantallas.length >= 11 && pantallas.every((p) => tipoReservado(p.slice(1)) === "ruta"), `cada pantalla privada es una ruta del sitio (${pantallas.length})`)
+
+console.log("\n11. Links escritos a mano: mayúsculas, tildes o ñ → 308 al link normalizado")
+const { linkCorregido } = await import("../src/lib/linkTienda.js")
+for (const [escrito, esperado] of [
+  ["Ludomestica", "ludomestica"],
+  ["ludoméstica", "ludomestica"],
+  [decodeURIComponent("ludom%C3%A9stica"), "ludomestica"],
+  ["LUDOMÉSTICA", "ludomestica"],
+  ["OFICIAL", "oficial"],
+  ["Ñandú-Café", "nandu-cafe"],
+  ["Bahia-Shops-Prueba", "bahia-shops-prueba"],
+  ["ludomestica", null],
+  ["pan_de", null],
+  ["pan--de", null],
+  ["Ab", null],
+  ["123", null],
+  ["ÁÉ", null],
+  ["☕", null],
+  ["favicon.ico", null],
+  ["Favicon.ico", "faviconico"],
+]) {
+  ok(linkCorregido(escrito) === esperado, `${escrito} → ${esperado ?? "sin redirección"}`)
+}
+const pagina = readFileSync(new URL("../src/app/[slug]/page.jsx", import.meta.url), "utf8")
+const iRedir = pagina.indexOf("permanentRedirect(`")
+ok(iRedir > 0 && /permanentRedirect\(`\$\{rutaTienda\(corregido\)\}\$\{consulta\(parametros\)\}`\)/.test(pagina), "la página redirige con permanentRedirect (308) y conserva la consulta")
+ok(iRedir > 0 && iRedir < pagina.indexOf("await resolverLink(slug)", pagina.indexOf("export default")), "redirige antes de resolverLink (después decide como siempre)")
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron.\n` : "\nTodo bien.\n")
 process.exit(fallas ? 1 : 0)

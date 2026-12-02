@@ -11,6 +11,7 @@ import SuscripcionTienda from './SuscripcionTienda'
 import TiendaDePrueba from './TiendaDePrueba'
 import CuitAdmin from './CuitAdmin'
 import { etiquetaMetodo } from '@/lib/metodosEntrega'
+import { rutaTienda } from '@/lib/linkTienda'
 
 const ESTADOS = {
   pendiente:        { etiqueta: 'Pendiente',        color: '#6b6d00', fondo: '#f1f29f' },
@@ -292,7 +293,7 @@ export default function AdminVendedorDetallePage() {
             </p>
 
             <a
-              href={`/tienda/${vendedor.slug}?preview=1`}
+              href={`${rutaTienda(vendedor.slug)}?preview=1`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block no-underline"

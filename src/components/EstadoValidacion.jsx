@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { rutaTienda } from '@/lib/linkTienda'
 
 // Cartel de estado de la tienda, para el panel del vendedor.
 // Es permanente: no depende de que la persona venga recién de darse de alta.
@@ -87,7 +88,7 @@ export default function EstadoValidacion({ estado, notas, slug, bloqueado, cerra
     if (!slug) return null
     return (
       <Link
-        href={`/tienda/${slug}`}
+        href={rutaTienda(slug)}
         target="_blank"
         className="inline-block"
         style={{ fontSize: '12px', color: 'rgba(10,10,10,0.45)', textDecoration: 'underline', textUnderlineOffset: '2px' }}
@@ -103,7 +104,7 @@ export default function EstadoValidacion({ estado, notas, slug, bloqueado, cerra
       <span className="min-w-0">Tu tienda está publicada</span>
       <span className="flex items-center shrink-0" style={{ marginLeft: 'auto', gap: '10px' }}>
         {slug && (
-          <Link href={`/tienda/${slug}`} className="whitespace-nowrap" style={{ fontSize: '12px', color: '#1f5f43', textDecoration: 'underline', textUnderlineOffset: '2px' }}>
+          <Link href={rutaTienda(slug)} className="whitespace-nowrap" style={{ fontSize: '12px', color: '#1f5f43', textDecoration: 'underline', textUnderlineOffset: '2px' }}>
             Ver mi tienda
           </Link>
         )}

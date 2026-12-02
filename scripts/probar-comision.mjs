@@ -237,7 +237,7 @@ console.log("\n6. La marca del link en el navegador (marcaLink)")
   const guardado = JSON.parse(local.getItem(CLAVE_MARCA_LINK))
   ok(!("0" in guardado) && !("abc" in guardado), "un id inválido no se anota")
 
-  ok(linkPropio({ slug: "la tienda" }) === "https://bahiashops.com.ar/tienda/la%20tienda?de=tienda", `link de la tienda: ${linkPropio({ slug: "la tienda" })}`)
+  ok(linkPropio({ slug: "la tienda" }) === "https://bahiashops.com.ar/la%20tienda?de=tienda", `link de la tienda: ${linkPropio({ slug: "la tienda" })}`)
   ok(linkPropio({ productoId: 42 }) === "https://bahiashops.com.ar/producto/42?de=tienda", `link del producto: ${linkPropio({ productoId: 42 })}`)
 }
 
