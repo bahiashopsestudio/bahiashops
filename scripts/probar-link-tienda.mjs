@@ -603,6 +603,13 @@ console.log("\n20. Las rutas y las pantallas del admin")
   const lista = leerSrc("app/admin/moderacion/LinksARevisar.jsx")
   ok(lista.includes("Está bien") && /\/api\/admin\/moderacion\/links/.test(lista) && /onQuitar\(t\.id\)/.test(lista), "«Está bien» en cada tienda, y sale de la lista")
   ok(/href=\{`\/admin\/vendedores\/\$\{t\.id\}#link`\}/.test(lista) && /id="link"/.test(bloque), "«Cambiar link» lleva al bloque «Link» de la tienda")
+
+  // La tarjeta «Moderación» de /admin cuenta los mismos links que la pestaña.
+  const panel = leerSrc("app/admin/page.jsx")
+  ok(/linksPendientes\(admin\)[\s\S]*linksPendientes\(admin\)/.test(rutaModeracion) && /links: links\.error \? null : links\.tiendas\.length/.test(rutaModeracion),
+    "?conteo=1 devuelve los links sin «Está bien», con la misma cuenta que la pestaña")
+  ok(/setLinksARevisar\(links \|\| 0\)/.test(panel) && /'link' : 'links'\} para revisar/.test(panel) && /\?pestana=links/.test(panel),
+    "la tarjeta «Moderación» avisa los links para revisar y lleva a la pestaña")
 }
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron.\n` : "\nTodo bien.\n")

@@ -257,6 +257,7 @@ export default function AdminDashboard() {
   const [categorias, setCategorias] = useState([])
   const [pendientesModeracion, setPendientesModeracion] = useState(0)
   const [revisarDespues, setRevisarDespues] = useState(0)
+  const [linksARevisar, setLinksARevisar] = useState(0)
   // Cuentas de Mercado Pago cuyo titular no coincide con el CUIT (067).
   const [titularesPendientes, setTitularesPendientes] = useState(0)
   const [denunciasPendientes, setDenunciasPendientes] = useState(0)
@@ -305,9 +306,11 @@ export default function AdminDashboard() {
       try {
         const resModeracion = await fetch('/api/admin/moderacion?conteo=1')
         if (resModeracion.ok) {
-          const { total, revisar_despues } = await resModeracion.json()
+          const { total, revisar_despues, links } = await resModeracion.json()
           setPendientesModeracion(total || 0)
           setRevisarDespues(revisar_despues || 0)
+          // Pestaña «Links»: los que todavía no tienen «Está bien».
+          setLinksARevisar(links || 0)
         } else {
           console.error('No se pudo contar la cola de moderación', resModeracion.status)
         }
@@ -430,6 +433,17 @@ export default function AdminDashboard() {
     )
   }
 
+  // La tarjeta «Moderación» lleva a la primera pestaña que tiene algo, y la
+  // nota suma lo que no es «nuevo»: revisar después y links sin «Está bien».
+  const hrefModeracion = pendientesModeracion > 0 ? '/admin/moderacion'
+    : revisarDespues > 0 ? '/admin/moderacion?pestana=revisar'
+    : linksARevisar > 0 ? '/admin/moderacion?pestana=links'
+    : '/admin/moderacion'
+  const notaModeracion = [
+    revisarDespues > 0 && `${revisarDespues} para revisar después`,
+    linksARevisar > 0 && `${linksARevisar} ${linksARevisar === 1 ? 'link' : 'links'} para revisar`,
+  ].filter(Boolean).join(' · ') || null
+
   return (
     <>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap" />
@@ -476,7 +490,7 @@ export default function AdminDashboard() {
               />
             )}
             <Tarjeta
-              href={pendientesModeracion === 0 && revisarDespues > 0 ? '/admin/moderacion?pestana=revisar' : '/admin/moderacion'}
+              href={hrefModeracion}
               icono={<IconoCheck />}
               iconoFondo="#fce4e4"
               iconoColor="#cc152b"
@@ -484,7 +498,7 @@ export default function AdminDashboard() {
               desc="Productos esperando tu revisión. Aprobar, rechazar, pedir cambios."
               badge={pendientesModeracion > 0 ? `${pendientesModeracion} ${pendientesModeracion === 1 ? 'nuevo' : 'nuevos'}` : null}
               badgeTipo="azul"
-              nota={revisarDespues > 0 ? `${revisarDespues} para revisar después` : null}
+              nota={notaModeracion}
               flecha="Ir al panel →"
             />
             <Tarjeta

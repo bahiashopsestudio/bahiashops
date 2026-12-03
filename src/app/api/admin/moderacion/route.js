@@ -10,7 +10,8 @@
 //                         sale de la lista cuando el link cambia o cuando el
 //                         admin tocó «Está bien» para ese link (070,
 //                         POST /api/admin/moderacion/links).
-//   GET ?conteo=1      -> { total, revisar_despues }  (los números del panel)
+//   GET ?conteo=1      -> { total, revisar_despues, links }  (los números del
+//                         panel; links es null si no se pudo contar)
 //
 // Por qué por el servidor: desde el navegador el admin ve el producto (la
 // política "Admin ve todos los productos") pero NO sus fotos ni sus variantes:
@@ -51,6 +52,20 @@ function paraRevisar(admin, columnas) {
     .order('revision_posterior_desde', { ascending: true })
 }
 
+// Los links de la pestaña «Links» que todavía no tienen «Está bien». Lo usan
+// la pestaña (?vista=links) y el número de la tarjeta del panel (?conteo=1),
+// así los dos cuentan lo mismo.
+async function linksPendientes(admin) {
+  const { data, error } = await admin.from('vendedores')
+    .select('id, nombre_negocio, slug, estado_validacion, bloqueado, pausada_en, creado_en')
+    .is('cerrada_en', null)
+    .order('creado_en', { ascending: false })
+  if (error) return { error, contexto: 'links' }
+  const marcas = await admin.rpc('rpc_links_revisados')
+  if (marcas.error) return { error: marcas.error, contexto: 'links-revisados' }
+  return { tiendas: linksParaRevisar(data, marcas.data) }
+}
+
 function armar(p) {
   const avisos = Array.isArray(p.moderacion_avisos) ? p.moderacion_avisos : []
   return {
@@ -89,24 +104,25 @@ export async function GET(request) {
   const admin = getServiceRoleClient()
 
   if (parametros.get('conteo') === '1') {
-    const [cola, revisar] = await Promise.all([
+    const [cola, revisar, links] = await Promise.all([
       nuevos(admin, 'id, vendedores ( cerrada_en )'),
       paraRevisar(admin, 'id, vendedores ( cerrada_en )'),
+      linksPendientes(admin),
     ])
     if (cola.error) return fallo('conteo', cola.error)
     if (revisar.error) return fallo('conteo-revisar', revisar.error)
-    return NextResponse.json({ total: sinCerradas(cola.data).length, revisar_despues: sinCerradas(revisar.data).length })
+    // Si fallan los links, los productos se cuentan igual (links: null).
+    if (links.error) console.error(`[admin-moderacion/conteo-${links.contexto}]`, links.error.message)
+    return NextResponse.json({
+      total: sinCerradas(cola.data).length,
+      revisar_despues: sinCerradas(revisar.data).length,
+      links: links.error ? null : links.tiendas.length,
+    })
   }
 
   if (parametros.get('vista') === 'links') {
-    const { data, error } = await admin.from('vendedores')
-      .select('id, nombre_negocio, slug, estado_validacion, bloqueado, pausada_en, creado_en')
-      .is('cerrada_en', null)
-      .order('creado_en', { ascending: false })
-    if (error) return fallo('links', error)
-    const marcas = await admin.rpc('rpc_links_revisados')
-    if (marcas.error) return fallo('links-revisados', marcas.error)
-    const tiendas = linksParaRevisar(data, marcas.data)
+    const { tiendas, error, contexto } = await linksPendientes(admin)
+    if (error) return fallo(contexto, error)
     return NextResponse.json({ tiendas, total: tiendas.length })
   }
 
