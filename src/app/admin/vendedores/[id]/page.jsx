@@ -10,6 +10,7 @@ import PlanEspecial from './PlanEspecial'
 import SuscripcionTienda from './SuscripcionTienda'
 import TiendaDePrueba from './TiendaDePrueba'
 import CuitAdmin from './CuitAdmin'
+import LinkAdmin from './LinkAdmin'
 import { etiquetaMetodo } from '@/lib/metodosEntrega'
 import { rutaTienda } from '@/lib/linkTienda'
 
@@ -420,6 +421,20 @@ export default function AdminVendedorDetallePage() {
                 </div>
               )}
             </div>
+
+            <Seccion titulo="Link">
+              <LinkAdmin
+                vendedorId={id}
+                nombre={vendedor.nombre_negocio}
+                estadoValidacion={vendedor.estado_validacion}
+                onCambio={(slug) => setVendedor((v) => ({
+                  ...v,
+                  slug,
+                  // Un cambio del admin devuelve «necesita cambios» a «pendiente» (006).
+                  estado_validacion: v.estado_validacion === 'necesita_cambios' ? 'pendiente' : v.estado_validacion,
+                }))}
+              />
+            </Seccion>
 
             <Seccion titulo="Comisión">
               <ComisionEspecial vendedorId={id} />

@@ -20,6 +20,7 @@ import { inputClasses, ayudaClasses, fuenteAyuda } from '@/lib/estilosVendedor'
 
 // estado: vacio | revisando | disponible | actual | en_uso | no_disponible |
 //         corto | numeros | largo | formato | sin_conexion | limite
+//         y, solo en el admin, reservado (asignable) | ruta
 // link: el link al que corresponde el estado.
 export const REVISION_VACIA = { estado: 'vacio', link: '', sugerencias: [] }
 
@@ -31,11 +32,14 @@ const AVISO_LIMITE = 'Revisaste muchos links seguidos. Esperá un rato y probá 
 
 // propio: lo pregunta una tienda que ya existe (para cambiar su link); actual:
 // el link que tiene hoy. inicial: una revisión que ya se hizo (la tarjeta de
-// Mis datos llega con la respuesta).
-export function useRevisionLink({ propio = false, actual: linkActual = '', inicial = null } = {}) {
+// Mis datos llega con la respuesta). vendedorAdmin: el admin le busca link a
+// esa tienda; pregunta a /api/admin/vendedores/<id>/link, que distingue el
+// reservado (asignable) de la ruta del sitio, y los reservados no se
+// resuelven acá.
+export function useRevisionLink({ propio = false, actual: linkActual = '', inicial = null, vendedorAdmin = null } = {}) {
   const [revision, setRevision] = useState(() => ({ ...REVISION_VACIA, ...inicial }))
-  const propioRef = useRef({ propio, linkActual })
-  useEffect(() => { propioRef.current = { propio, linkActual } }, [propio, linkActual])
+  const propioRef = useRef({ propio, linkActual, vendedorAdmin })
+  useEffect(() => { propioRef.current = { propio, linkActual, vendedorAdmin } }, [propio, linkActual, vendedorAdmin])
   const actual = useRef({ ...REVISION_VACIA, ...inicial })
   const temporizador = useRef(null)
   const pendiente = useRef(null)
@@ -51,14 +55,17 @@ export function useRevisionLink({ propio = false, actual: linkActual = '', inici
   const consultar = useCallback(async (valor, nombre, silencioso, n) => {
     const problema = problemaDeLink(valor)
     if (problema) return poner({ estado: problema, link: valor, sugerencias: [] })
-    if (tipoReservado(valor)) return poner({ estado: 'no_disponible', link: valor, sugerencias: [] })
-    const { propio: esPropio, linkActual: suyo } = propioRef.current
-    if (esPropio && valor === suyo) return poner({ estado: 'actual', link: valor, sugerencias: [] })
+    const { propio: esPropio, linkActual: suyo, vendedorAdmin: delAdmin } = propioRef.current
+    if (!delAdmin && tipoReservado(valor)) return poner({ estado: 'no_disponible', link: valor, sugerencias: [] })
+    if ((esPropio || delAdmin) && suyo && valor === suyo) return poner({ estado: 'actual', link: valor, sugerencias: [] })
 
     try {
       const params = new URLSearchParams({ link: valor, nombre: nombre || '' })
       if (esPropio) params.set('propio', '1')
-      const res = await fetch(`/api/tiendas/link?${params}`, { cache: 'no-store' })
+      const direccion = delAdmin
+        ? `/api/admin/vendedores/${encodeURIComponent(delAdmin)}/link?${new URLSearchParams({ link: valor })}`
+        : `/api/tiendas/link?${params}`
+      const res = await fetch(direccion, { cache: 'no-store' })
       if (n !== vuelta.current) return
       if (res.status === 429) return poner({ estado: 'limite', link: valor, sugerencias: [] })
       if (!res.ok) throw new Error(String(res.status))
@@ -114,14 +121,27 @@ export function useRevisionLink({ propio = false, actual: linkActual = '', inici
 const VERDE = '#1a7a4c'
 const ROJO = '#c2361f'
 
-function Aviso({ revision, vistaPrevia }) {
+// Los del admin: un reservado se puede asignar; una ruta del sitio, nunca.
+const AVISO_RESERVADO = 'Reservado: podés asignarlo'
+const AVISO_RUTA = 'Es una página del sitio: no se puede usar.'
+
+function Aviso({ revision, vistaPrevia, textoActual, avisos }) {
   const { estado } = revision
   if (estado === 'vacio') return null
   if (estado === 'revisando') {
     return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>Revisando…</p>
   }
   if (estado === 'actual') {
-    return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>Es tu link actual</p>
+    return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>{textoActual}</p>
+  }
+  if (estado === 'reservado') {
+    return <p className="m-0 text-[13px] font-medium" style={{ color: VERDE }}>✓ {AVISO_RESERVADO}</p>
+  }
+  if (estado === 'ruta') {
+    return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>✕ {AVISO_RUTA}</p>
+  }
+  if (avisos?.[estado]) {
+    return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>✕ {avisos[estado]}</p>
   }
   if (estado === 'disponible') {
     return (
@@ -145,15 +165,16 @@ function Aviso({ revision, vistaPrevia }) {
 
 // etiqueta y ayuda: null para no mostrarlas (el panel). id: el del input, si
 // hay más de un campo en la pantalla. vistaPrevia: «Tu tienda va a estar en…»
-// debajo de «Disponible».
+// debajo de «Disponible». textoActual: cómo se dice el link que ya tiene.
+// avisos: textos propios para algún estado (el admin).
 export default function CampoLink({
   ref, link, revision, onEscribir, onSalir, onElegir,
   id = 'campo-link', etiqueta = '¿Cómo querés que sea tu web? *',
   ayuda = 'Te recomendamos que pongas el nombre de tu proyecto y que no lo cambies.',
-  vistaPrevia = true, autoFocus = false,
+  vistaPrevia = true, autoFocus = false, textoActual = 'Es tu link actual', avisos = null,
 }) {
-  const mal = ['en_uso', 'no_disponible', 'corto', 'numeros', 'largo', 'formato'].includes(revision.estado)
-  const bien = revision.estado === 'disponible'
+  const mal = ['en_uso', 'no_disponible', 'ruta', 'corto', 'numeros', 'largo', 'formato'].includes(revision.estado)
+  const bien = revision.estado === 'disponible' || revision.estado === 'reservado'
   const borde = mal ? '!border-red-400' : ''
 
   return (
@@ -192,7 +213,7 @@ export default function CampoLink({
         </span>
       )}
       <div id={`aviso-${id}`} aria-live="polite" className="flex flex-col gap-1.5">
-        <Aviso revision={revision} vistaPrevia={vistaPrevia} />
+        <Aviso revision={revision} vistaPrevia={vistaPrevia} textoActual={textoActual} avisos={avisos} />
         {revision.estado === 'en_uso' && revision.sugerencias.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
             <span style={{ opacity: 0.6 }}>Probá con:</span>

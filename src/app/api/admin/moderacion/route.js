@@ -7,7 +7,9 @@
 //   GET ?vista=links   -> { tiendas, total }     "Links": tiendas abiertas cuyo
 //                         link tiene una palabra ofensiva adentro de otra
 //                         (revisarLink, nivel 'aviso'). Se calcula en el momento:
-//                         sale de la lista cuando el link cambia.
+//                         sale de la lista cuando el link cambia o cuando el
+//                         admin tocó «Está bien» para ese link (070,
+//                         POST /api/admin/moderacion/links).
 //   GET ?conteo=1      -> { total, revisar_despues }  (los números del panel)
 //
 // Por qué por el servidor: desde el navegador el admin ve el producto (la
@@ -25,7 +27,7 @@
 import { NextResponse } from 'next/server'
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin'
 import { fragmentosDeAvisos } from '@/lib/fragmentosModeracion'
-import { revisarLink } from '@/lib/moderacion'
+import { linksParaRevisar } from '@/lib/moderacion'
 
 const COLUMNAS_COLA = `
   id, nombre, descripcion, precio, precio_anterior, marca, estado,
@@ -102,10 +104,9 @@ export async function GET(request) {
       .is('cerrada_en', null)
       .order('creado_en', { ascending: false })
     if (error) return fallo('links', error)
-    const tiendas = (data || [])
-      .map((v) => ({ ...v, revision: revisarLink(v.slug) }))
-      .filter((v) => v.revision.nivel === 'aviso')
-      .map(({ revision, ...v }) => ({ ...v, palabra: revision.palabra }))
+    const marcas = await admin.rpc('rpc_links_revisados')
+    if (marcas.error) return fallo('links-revisados', marcas.error)
+    const tiendas = linksParaRevisar(data, marcas.data)
     return NextResponse.json({ tiendas, total: tiendas.length })
   }
 

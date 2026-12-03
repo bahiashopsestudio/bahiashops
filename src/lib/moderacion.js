@@ -221,3 +221,22 @@ export const ETIQUETAS_MODERACION = {
   mencion_redes: 'mención de red social',
   venta_animales: 'posible venta de animales',
 };
+
+/**
+ * La pestaña «Links» de /admin/moderacion: las tiendas cuyo link da aviso
+ * (revisarLink, nivel 'aviso'), menos las que el admin marcó con «Está bien»
+ * para ESE link (privado.links_revisados, 070). Si la tienda cambia a otro
+ * link que también da aviso, vuelve.
+ *
+ * @param {Array<{id: number, slug: string}>} tiendas  las abiertas
+ * @param {Array<{vendedor_id: number, slug: string}>} revisados
+ * @returns {Array<object>} cada tienda con la palabra encontrada
+ */
+export function linksParaRevisar(tiendas, revisados = []) {
+  const marcas = new Set((revisados || []).map((m) => `${m.vendedor_id}:${m.slug}`));
+  return (tiendas || [])
+    .filter((v) => !marcas.has(`${v.id}:${v.slug}`))
+    .map((v) => ({ v, revision: revisarLink(v.slug) }))
+    .filter(({ revision }) => revision.nivel === 'aviso')
+    .map(({ v, revision }) => ({ ...v, palabra: revision.palabra }));
+}

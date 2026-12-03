@@ -140,7 +140,7 @@ export default function ModeracionPage() {
         {pestana === 'nuevos' ? (
           <ProductosNuevos productos={listas.nuevos} error={errores.nuevos} onReintentar={reintentar('nuevos')} onQuitar={quitar('nuevos')} />
         ) : pestana === 'links' ? (
-          <LinksARevisar tiendas={listas.links} error={errores.links} onReintentar={reintentar('links')} />
+          <LinksARevisar tiendas={listas.links} error={errores.links} onReintentar={reintentar('links')} onQuitar={quitar('links')} />
         ) : (
           <RevisarDespues productos={listas.revisar} error={errores.revisar} onReintentar={reintentar('revisar')} onQuitar={quitar('revisar')} />
         )}

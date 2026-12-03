@@ -5,6 +5,8 @@
 // redirecciones de /tienda y que robots.txt no tape tiendas. Desde la Tanda 3:
 // cambiar el link desde el panel (las funciones de la 069 en una base local,
 // PGlite), el 307 del link anterior y los textos del bloque y de Mis datos.
+// Desde la Tanda 4: el link desde el admin y «Está bien» en Moderación (la
+// 069 y la 070 en PGlite), y que el navegador no llegue a nada de eso.
 //
 //   npm run probar:link-tienda
 //
@@ -407,7 +409,7 @@ console.log("\n18. Las rutas y el panel")
   ok(/function Minimizado[\s\S]*?\n}\n/.test(bloque.replace(/\r/g, "")) && !/function Minimizado[\s\S]*?\n}\n/.exec(bloque.replace(/\r/g, ""))[0].includes("Cambio"),
     "minimizado no ofrece el cambio")
   const campo = readFileSync(new URL("../src/app/vendedor/nuevo/CampoLink.jsx", import.meta.url), "utf8")
-  ok(campo.includes("Es tu link actual") && /esPropio && valor === suyo/.test(campo), "el campo muestra «Es tu link actual» sin preguntar")
+  ok(campo.includes("Es tu link actual") && /\(esPropio \|\| delAdmin\) && suyo && valor === suyo\) return poner\(\{ estado: 'actual'/.test(campo), "el campo muestra «Es tu link actual» sin preguntar")
 
   const { fechaLarga } = await import("../src/lib/fechas.js")
   ok(fechaLarga("2027-01-01T02:30:00Z") === "31 de diciembre" && fechaLarga("2026-12-31T12:00:00-03:00") === "31 de diciembre",
@@ -421,6 +423,186 @@ console.log("\n18. Las rutas y el panel")
     "sugiere con el normalizado del alta; no sale si es el mismo link ni dentro de los 30 días")
   ok(/nombreNuevo && !bloqueada \? await proponerLinkNuevo/.test(datos), "solo al guardar otro nombre, y no si la tienda está bloqueada")
   ok(/\/vendedor\/perfil\?nuevo-link=/.test(datos), "«Cambiar mi link» lleva al bloque del panel con el link cargado")
+}
+
+console.log("\n19. El link desde el admin y «Está bien» (069 y 070 en PGlite, sin Supabase)")
+{
+  const { baseDeTiendas } = await import("./base-tiendas-prueba.mjs")
+  const { linksParaRevisar } = await import("../src/lib/moderacion.js")
+  const leer = (f) => readFileSync(new URL(`../sql/migrations/${f}`, import.meta.url), "utf8")
+  const { db, q } = await baseDeTiendas()
+  await db.exec(`
+    alter table public.productos add column descripcion text;
+    alter table public.vendedores add column cuit text;
+    create table public.vendedor_suscripciones (id serial primary key,
+      vendedor_id integer references public.vendedores on delete set null, estado text, payer_email text);
+    create table public.resenas (id bigserial primary key,
+      pedido_id bigint not null references public.pedidos(id) on delete cascade,
+      vendedor_id integer not null references public.vendedores(id) on delete cascade, texto text, eliminada_en timestamptz);
+    create table public.respuestas_resena (resena_id bigint primary key references public.resenas(id) on delete cascade, texto text);
+    create table public.denuncias_productos (id bigserial primary key,
+      producto_id integer not null references public.productos(id) on delete cascade, motivo text);
+    create table public.servicios_interesados (id bigserial primary key, email text unique, rubro text, creado_en timestamptz not null default now());
+    create table public.vendedor_planes (vendedor_id integer primary key references public.vendedores(id) on delete cascade,
+      plan_clave text, precio_mensual int);
+    grant select (id, direccion, latitud, longitud, direccion_visible) on public.vendedores to anon, authenticated;
+  `)
+  for (const m of ["058_conservar_datos.sql", "059_sin_borrados_en_cascada.sql", "060_pedido_se_cuenta_solo.sql",
+                   "061_direccion_privada.sql", "062_cerrar_lectura_direccion.sql", "063_pedidos_privado.sql",
+                   "064_dni_y_cuit.sql", "065_borrar_cuit_viejo.sql", "067_titular_cuit_y_cuentas_mp.sql",
+                   "068_registro_y_candados_admin.sql", "069_links_de_tiendas.sql"]) await db.exec(leer(m))
+  await db.exec(leer("070_links_admin.sql"))
+  await db.exec(leer("070_links_admin.sql"))
+  ok(true, "la 070 corre dos veces sin errores")
+
+  let seq = 100
+  const cuenta = async () => {
+    const id = `00000000-0000-0000-0000-${String(++seq).padStart(12, "0")}`
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `c${seq}@mail.com`])
+    await db.query(`insert into public.usuarios (id, email, nombre, apellido) values ($1, $2, 'Ana', 'Pérez')`, [id, `c${seq}@mail.com`])
+    return id
+  }
+  const tienda = async (u, slug) =>
+    (await q(`insert into public.vendedores (usuario_id, nombre_negocio, slug) values ($1, $2, $2) returning id`, [u, slug]))[0].id
+  const r = async (sql, p) => (await q(`select ${sql} as r`, p))[0].r
+  const comoAdmin = (id, slug, admin, redirigir = true, motivo = "Pedido de la tienda", reservar = false) =>
+    r(`public.rpc_cambiar_link_tienda($1, $2, $3, true, $4, $5, $6)`, [id, slug, admin, redirigir, motivo, reservar])
+  const bitacora = (accion, id) => q(`select * from privado.acciones_admin where accion = $1 and objeto_id = $2 order by id`, [accion, String(id)])
+  const atrasar = async (id, diasAtras) => {
+    await db.exec(`alter table privado.tienda_links disable trigger user`)
+    await db.query(`update privado.tienda_links set desde = desde - ($2 || ' days')::interval,
+                      hasta = hasta - ($2 || ' days')::interval, libre_desde = libre_desde - ($2 || ' days')::interval
+                     where vendedor_id = $1`, [id, String(diasAtras)])
+    await db.exec(`alter table privado.tienda_links enable trigger user`)
+  }
+  const estadoAdmin = (slug, id) => r(`public.rpc_estado_link_admin($1, $2)`, [slug, id])
+
+  const admin = await cuenta()
+  const duena = await cuenta()
+  const t = await tienda(duena, "bahiashopspruebados")
+
+  // La revisión en vivo del admin.
+  ok(await estadoAdmin("blog", t) === "reservado", "en el admin, un reservado se ve asignable («reservado»)")
+  ok(await estadoAdmin("mapa", t) === "ruta", "una ruta del sitio, no («ruta»)")
+  ok(await estadoAdmin("bahiashopspruebados", t) === "actual", "el que ya tiene: «actual»")
+  ok(await estadoAdmin("a-b", t) === "invalido", "fuera de formato: «invalido»")
+  ok(await estadoAdmin("link-libre", t) === "disponible", "uno libre: «disponible»")
+
+  // Asignar un reservado.
+  const asignado = await comoAdmin(t, "blog", admin)
+  ok(asignado.ok === true && asignado.link === "blog" && asignado.proximo_cambio === null, "el admin le asigna un reservado")
+  const registro = await bitacora("cambiar_link", t)
+  ok(registro.length === 1 && registro[0].admin_id === admin && registro[0].detalle.antes === "bahiashopspruebados"
+    && registro[0].detalle.despues === "blog" && registro[0].detalle.motivo === "Pedido de la tienda" && registro[0].detalle.redirige === true,
+    "queda en la bitácora: quién, antes, después, motivo y si redirige")
+  ok((await r(`public.rpc_resolver_link($1)`, ["bahiashopspruebados"])).destino === "blog", "con redirección: el anterior lleva al nuevo")
+  ok((await r(`public.rpc_link_de_tienda($1)`, [t])).proximo_cambio === null, "no cuenta para los 30 días de la tienda")
+  ok((await r(`public.rpc_cambiar_link_tienda($1, $2, $3)`, [t, "bahiashopspruebados-2", duena])).ok === true, "…y la tienda lo puede cambiar enseguida")
+
+  // Una ruta, ni siquiera el admin.
+  const otra = await tienda(await cuenta(), "otra-tienda-admin")
+  ok((await comoAdmin(otra, "mapa", admin)).motivo === "no_disponible", "el admin no puede asignar una ruta (la base la rechaza)")
+  ok((await q(`select slug from public.vendedores where id = $1`, [otra]))[0].slug === "otra-tienda-admin", "…y el link no cambia")
+
+  // Sin redirección y con el anterior reservado (un link ofensivo).
+  const ofensiva = await tienda(await cuenta(), "tienda-ofensiva")
+  const sinRedirigir = await comoAdmin(ofensiva, "tienda-nueva", admin, false, "Link ofensivo", true)
+  ok(sinRedirigir.ok === true && sinRedirigir.anterior_redirige === false, "cambio sin redirección")
+  ok((await r(`public.rpc_resolver_link($1)`, ["tienda-ofensiva"])).destino === null, "el anterior no lleva a ningún lado (404)")
+  ok((await q(`select tipo from privado.links_reservados where slug = 'tienda-ofensiva'`))[0]?.tipo === "reservado", "el anterior queda reservado")
+  const regOfensiva = (await bitacora("cambiar_link", ofensiva))[0]?.detalle
+  ok(regOfensiva?.redirige === false && regOfensiva?.reservar_anterior === true && regOfensiva?.motivo === "Link ofensivo", "la bitácora dice que no redirige y que se reservó")
+  const historial = await r(`public.rpc_historial_links($1)`, [ofensiva])
+  ok(historial.length === 2 && historial[0].slug === "tienda-nueva" && historial[0].hasta === null && historial[1].slug === "tienda-ofensiva"
+    && historial[1].motivo_fin === "admin" && historial[1].redirige === false && historial[1].libre_desde,
+    "el historial (del más nuevo al más viejo): link, desde, hasta, motivos, si redirige y libre desde")
+  await atrasar(ofensiva, 31)
+  ok((await r(`public.rpc_cambiar_link_tienda($1, $2, $3)`, [otra, "tienda-ofensiva", duena])).motivo === "no_disponible",
+    "pasados los 30 días, ninguna tienda lo puede tomar (reservado)")
+  ok(await estadoAdmin("tienda-ofensiva", otra) === "reservado", "…solo el admin, que lo ve como reservado")
+
+  // «Está bien».
+  ok(revisarLink("computadoras").nivel === "aviso", "computadoras da aviso (tiene una palabra adentro)")
+  const compu = await tienda(await cuenta(), "computadoras")
+  const abiertas = async () => q(`select id, slug from public.vendedores where cerrada_en is null`)
+  const marcas = async () => r(`public.rpc_links_revisados()`)
+  ok(linksParaRevisar(await abiertas(), await marcas()).some((v) => v.id === compu), "aparece en la pestaña «Links»")
+  ok((await r(`public.rpc_marcar_link_revisado($1, $2, $3)`, [compu, "computadoras", admin])).ok === true, "«Está bien»")
+  ok(!linksParaRevisar(await abiertas(), await marcas()).some((v) => v.id === compu), "…y sale de la lista")
+  const regRevisado = await bitacora("link_revisado", compu)
+  ok(regRevisado.length === 1 && regRevisado[0].admin_id === admin && regRevisado[0].detalle.link === "computadoras" && regRevisado[0].ocurrio_en,
+    "queda en la bitácora: quién, cuándo y qué link")
+  await r(`public.rpc_marcar_link_revisado($1, $2, $3)`, [compu, "computadoras", admin])
+  ok((await bitacora("link_revisado", compu)).length === 1, "tocarlo dos veces no duplica")
+  ok((await r(`public.rpc_marcar_link_revisado($1, $2, $3)`, [compu, "otra-cosa", admin])).motivo === "cambio", "si la tienda ya cambió el link, no marca el viejo")
+  ok((await r(`public.rpc_marcar_link_revisado($1, $2, $3)`, [compu, "computadoras", null])).motivo === "falta_admin", "sin admin, no marca")
+  ok((await r(`public.rpc_cambiar_link_tienda($1, $2, $3)`, [compu, "computadoras-baratas", duena])).ok, "la tienda cambia a otro link con aviso…")
+  ok(linksParaRevisar(await abiertas(), await marcas()).some((v) => v.id === compu && v.slug === "computadoras-baratas"), "…y vuelve a la lista")
+  let errorBorrar = null
+  try { await db.exec(`delete from privado.links_revisados`) } catch (e) { errorBorrar = e }
+  ok(errorBorrar, "las marcas no se borran")
+
+  // El navegador no llega a nada de esto.
+  const llamadas = [
+    ["public.rpc_cambiar_link_tienda($1, 'x-y-z', $2, true)", [t, admin]],
+    ["public.rpc_marcar_link_revisado($1, 'blog', $2)", [t, admin]],
+    ["public.rpc_links_revisados()", []],
+    ["public.rpc_historial_links($1)", [t]],
+    ["public.rpc_estado_link_admin('blog', $1)", [t]],
+  ]
+  for (const rol of ["anon", "authenticated"]) {
+    for (const [sql, p] of llamadas) {
+      let negado = false
+      await db.exec(`set role ${rol}`)
+      try { await db.query(`select ${sql}`, p) } catch (e) { negado = /permission denied/.test(e.message) }
+      await db.exec(`reset role`)
+      ok(negado, `${rol} no puede llamar a ${sql.replace(/\(.*$/, "")}`)
+    }
+    let negadoTabla = false
+    await db.exec(`set role ${rol}`)
+    try { await db.query(`select * from privado.links_revisados`) } catch (e) { negadoTabla = /permission denied/.test(e.message) }
+    await db.exec(`reset role`)
+    ok(negadoTabla, `${rol} no puede leer las marcas`)
+  }
+}
+
+console.log("\n20. Las rutas y las pantallas del admin")
+{
+  const leerSrc = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")
+  const rutaLink = leerSrc("app/api/admin/vendedores/[id]/link/route.js")
+  const rutaRevisado = leerSrc("app/api/admin/moderacion/links/route.js")
+  const rutaModeracion = leerSrc("app/api/admin/moderacion/route.js")
+  ok((rutaLink.match(/const adminUser = await verificarAdmin\(\)\r?\n\s+if \(!adminUser\) return/g) || []).length === 2,
+    "el link desde el admin: GET y POST piden verificarAdmin()")
+  ok(/p_por_admin: true/.test(rutaLink) && /p_actor: adminUser\.id/.test(rutaLink) && /p_redirigir: redirigir/.test(rutaLink)
+    && /p_reservar_anterior: reservarAnterior/.test(rutaLink) && /p_motivo: motivo/.test(rutaLink), "cambia como admin, con la cuenta del admin como actor")
+  ok(/tipoReservado\(link\) === 'ruta'\) return/.test(rutaLink), "una ruta se rechaza antes de ir a la base")
+  ok(/falta_motivo/.test(rutaLink) && /redirigir = cuerpo\?\.redirigir !== false/.test(rutaLink) && /reservarAnterior = cuerpo\?\.reservarAnterior === true/.test(rutaLink),
+    "motivo obligatorio; redirige salvo que se diga que no; reservar solo si se pide")
+  ok(/rpc\('rpc_historial_links'/.test(rutaLink) && /rpc\('rpc_estado_link_admin'/.test(rutaLink), "historial y revisión en vivo desde el servidor")
+  ok(!/mail|enviarMail|resend/i.test(rutaLink.replace(/Sin mail a la\s*\/\/ tienda|Sin mail a la tienda/g, "")), "sin mail a la tienda")
+  ok(/await verificarAdmin\(\)/.test(rutaRevisado) && /p_admin: adminUser\.id/.test(rutaRevisado), "«Está bien»: verificarAdmin() y la cuenta del admin")
+  ok(/linksParaRevisar\(data, marcas\.data\)/.test(rutaModeracion) && /rpc\('rpc_links_revisados'\)/.test(rutaModeracion), "la pestaña «Links» descuenta las marcas")
+
+  const bloque = leerSrc("app/admin/vendedores/[id]/LinkAdmin.jsx")
+  const pagina = leerSrc("app/admin/vendedores/[id]/page.jsx")
+  const campo = leerSrc("app/vendedor/nuevo/CampoLink.jsx")
+  ok(/<Seccion titulo="Link">\s*<LinkAdmin/.test(pagina), "el bloque «Link» en admin/vendedores/[id]")
+  for (const texto of [
+    "Link actual", "Historial", "Motivo (queda en la bitácora)", "Que el link anterior lleve al nuevo durante 30 días",
+    "Reservar el link anterior para que nadie lo use", "Cambiar link", "Sí, cambiar link",
+    "No cuenta para el límite de 30 días de la tienda.",
+  ]) ok(bloque.includes(texto), `el bloque dice «${texto}»`)
+  ok(/useState\(true\)/.test(bloque.match(/const \[redirigir, setRedirigir\] = useState\(\w+\)/)?.[0] || "")
+    && /useState\(false\)/.test(bloque.match(/const \[reservar, setReservar\] = useState\(\w+\)/)?.[0] || ""),
+    "redirigir tildada y reservar destildada por defecto")
+  ok(/vendedorAdmin: vendedorId/.test(bloque) && campo.includes("Reservado: podés asignarlo") && /delAdmin && tipoReservado|!delAdmin && tipoReservado/.test(campo),
+    "el campo del admin muestra el reservado como asignable")
+  ok(/\['disponible', 'reservado'\]\.includes\(revision\.estado\)/.test(bloque), "solo se puede confirmar con «Disponible» o «Reservado»")
+
+  const lista = leerSrc("app/admin/moderacion/LinksARevisar.jsx")
+  ok(lista.includes("Está bien") && /\/api\/admin\/moderacion\/links/.test(lista) && /onQuitar\(t\.id\)/.test(lista), "«Está bien» en cada tienda, y sale de la lista")
+  ok(/href=\{`\/admin\/vendedores\/\$\{t\.id\}#link`\}/.test(lista) && /id="link"/.test(bloque), "«Cambiar link» lleva al bloque «Link» de la tienda")
 }
 
 console.log(fallas ? `\n${fallas} prueba(s) fallaron.\n` : "\nTodo bien.\n")
