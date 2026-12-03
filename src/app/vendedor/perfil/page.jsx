@@ -14,6 +14,7 @@ import TuPlan from '@/components/TuPlan';
 import { cargarPlan } from '@/lib/planDelPanel';
 import { usePausaTienda, SeccionPausar, TarjetaPausada } from '@/components/PausaTienda';
 import { entregaConfigurada, correoSinPrecios } from '@/lib/metodosEntrega';
+import { linkDesdeNombre } from '@/lib/linkTienda';
 
 
 // --- Utilidades de recorte ---
@@ -120,6 +121,9 @@ export default function PerfilVendedorPage() {
   const [linkMinimizado, setLinkMinimizado] = useState(false);
   // Lo de /api/vendedor/link-propio, o { error }. Null si la tienda está bloqueada.
   const [linkPropio, setLinkPropio] = useState(null);
+  // El link que eligió en la tarjeta de Mis datos (?nuevo-link=...): el bloque
+  // «Tu link» se abre con el cambio y ese link cargado.
+  const [linkSugerido, setLinkSugerido] = useState(null);
   // El bloque «Tu plan»: lo de /api/vendedor/plan, o { error }.
   const [tuPlan, setTuPlan] = useState(null);
   // La suscripción al plan (048) avisa cuando el plan cambió: se vuelve a leer.
@@ -192,8 +196,21 @@ export default function PerfilVendedorPage() {
       window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : ''));
     }
 
+    // La tarjeta de Mis datos manda ?nuevo-link=<link>. Se lee una vez y se
+    // saca de la barra.
+    function leerLinkSugerido() {
+      const params = new URLSearchParams(window.location.search);
+      const valor = params.get('nuevo-link');
+      if (valor === null) return null;
+      params.delete('nuevo-link');
+      const query = params.toString();
+      window.history.replaceState(window.history.state, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+      return linkDesdeNombre(valor) || null;
+    }
+
     async function cargar() {
       leerResultadoMp();
+      const sugerido = leerLinkSugerido();
       const { data: cats } = await supabase.from('categorias').select('id, nombre, slug').eq('activa', true).order('orden');
       if (cats) setCategorias(cats);
 
@@ -234,9 +251,11 @@ export default function PerfilVendedorPage() {
           data.bloqueado === true ? null : cargarPlan(),
         ]);
         setLinkPropio(datosLink);
+        setLinkSugerido(sugerido);
         setTuPlan(datosPlan ? (datosPlan.plan || { error: datosPlan.error }) : null);
         setCartelCerrado(data.cartel_publicada_cerrado === true);
-        setLinkMinimizado(data.link_propio_minimizado === true);
+        // Si viene a cambiar el link, el bloque se abre (sin guardar la preferencia).
+        setLinkMinimizado(sugerido ? false : data.link_propio_minimizado === true);
         setSlugTienda(data.slug || null);
         setBloqueado(data.bloqueado === true);
         setSinUbicacion(data.latitud === null);
@@ -383,6 +402,21 @@ export default function PerfilVendedorPage() {
     guardarPreferencia({ linkMinimizado: minimizado });
   }
 
+  // Cambió el link (POST /api/vendedor/link): el bloque muestra el nuevo, el
+  // aviso del anterior y cuándo puede volver a cambiarlo.
+  function alCambiarLink(r) {
+    setLinkPropio((d) => ({
+      ...d,
+      link: r.linkPropio,
+      actual: r.link,
+      anterior: r.anterior,
+      anteriorHasta: r.anteriorHasta,
+      proximoCambio: r.proximoCambio,
+    }));
+    setSlugTienda(r.link);
+    setLinkSugerido(null);
+  }
+
   // Por qué el link no anda. Sin publicar va primero: reactivar no alcanzaría.
   let linkApagado = null;
   if (estadoValidacion !== 'aprobado') linkApagado = 'Tu link se activa cuando publiquemos tu tienda. Desde ese día lo vas a poder copiar.';
@@ -508,7 +542,10 @@ export default function PerfilVendedorPage() {
             {!bloqueado && (
               <div className="mt-8">
                 <BloqueLinkPropio
+                  key={linkSugerido || 'tu-link'}
                   datos={linkPropio}
+                  linkSugerido={linkSugerido}
+                  onLinkCambiado={alCambiarLink}
                   textoApagado={linkApagado}
                   minimizado={linkMinimizado}
                   onCambiarMinimizado={cambiarLinkMinimizado}

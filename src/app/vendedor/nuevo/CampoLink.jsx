@@ -3,7 +3,9 @@
 // El campo del link en el alta (paso 1, debajo del nombre):
 // «¿Cómo querés que sea tu web?» bahiashops.com.ar/<link>. Textos y estados
 // del mockup («El link de la tienda», vistas 1 a 3), con el estilo del
-// formulario.
+// formulario. También para cambiar el link desde el panel (vistas 5 y 7):
+// ahí va sin etiqueta ni ayuda, y el link que ya tiene la tienda se ve como
+// «es tu link actual» (useRevisionLink({ propio: true, actual })).
 //
 // useRevisionLink pregunta a /api/tiendas/link si está libre: 400 ms después
 // de la última tecla, o enseguida (demora 0) al salir del campo, del nombre o
@@ -16,8 +18,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AVISOS_LINK, normalizarLink, problemaDeLink, tipoReservado } from '@/lib/linkTienda'
 import { inputClasses, ayudaClasses, fuenteAyuda } from '@/lib/estilosVendedor'
 
-// estado: vacio | revisando | disponible | en_uso | no_disponible | corto |
-//         numeros | largo | formato | sin_conexion | limite
+// estado: vacio | revisando | disponible | actual | en_uso | no_disponible |
+//         corto | numeros | largo | formato | sin_conexion | limite
 // link: el link al que corresponde el estado.
 export const REVISION_VACIA = { estado: 'vacio', link: '', sugerencias: [] }
 
@@ -27,9 +29,14 @@ const PARA_REINTENTAR = ['vacio', 'sin_conexion', 'limite']
 
 const AVISO_LIMITE = 'Revisaste muchos links seguidos. Esperá un rato y probá de nuevo.'
 
-export function useRevisionLink() {
-  const [revision, setRevision] = useState(REVISION_VACIA)
-  const actual = useRef(REVISION_VACIA)
+// propio: lo pregunta una tienda que ya existe (para cambiar su link); actual:
+// el link que tiene hoy. inicial: una revisión que ya se hizo (la tarjeta de
+// Mis datos llega con la respuesta).
+export function useRevisionLink({ propio = false, actual: linkActual = '', inicial = null } = {}) {
+  const [revision, setRevision] = useState(() => ({ ...REVISION_VACIA, ...inicial }))
+  const propioRef = useRef({ propio, linkActual })
+  useEffect(() => { propioRef.current = { propio, linkActual } }, [propio, linkActual])
+  const actual = useRef({ ...REVISION_VACIA, ...inicial })
   const temporizador = useRef(null)
   const pendiente = useRef(null)
   const vuelta = useRef(0)
@@ -45,9 +52,12 @@ export function useRevisionLink() {
     const problema = problemaDeLink(valor)
     if (problema) return poner({ estado: problema, link: valor, sugerencias: [] })
     if (tipoReservado(valor)) return poner({ estado: 'no_disponible', link: valor, sugerencias: [] })
+    const { propio: esPropio, linkActual: suyo } = propioRef.current
+    if (esPropio && valor === suyo) return poner({ estado: 'actual', link: valor, sugerencias: [] })
 
     try {
       const params = new URLSearchParams({ link: valor, nombre: nombre || '' })
+      if (esPropio) params.set('propio', '1')
       const res = await fetch(`/api/tiendas/link?${params}`, { cache: 'no-store' })
       if (n !== vuelta.current) return
       if (res.status === 429) return poner({ estado: 'limite', link: valor, sugerencias: [] })
@@ -104,19 +114,22 @@ export function useRevisionLink() {
 const VERDE = '#1a7a4c'
 const ROJO = '#c2361f'
 
-function Aviso({ revision }) {
+function Aviso({ revision, vistaPrevia }) {
   const { estado } = revision
   if (estado === 'vacio') return null
   if (estado === 'revisando') {
     return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>Revisando…</p>
   }
+  if (estado === 'actual') {
+    return <p className="m-0 text-[13px]" style={{ color: 'rgba(10,10,10,0.5)' }}>Es tu link actual</p>
+  }
   if (estado === 'disponible') {
     return (
       <>
         <p className="m-0 text-[13px] font-medium" style={{ color: VERDE }}>✓ {AVISOS_LINK.disponible}</p>
-        <p className="m-0 text-[13px] rounded-lg bg-white px-3 py-2.5" style={{ border: '1px dashed rgba(10,10,10,0.2)', overflowWrap: 'anywhere' }}>
+        {vistaPrevia && <p className="m-0 text-[13px] rounded-lg bg-white px-3 py-2.5" style={{ border: '1px dashed rgba(10,10,10,0.2)', overflowWrap: 'anywhere' }}>
           Tu tienda va a estar en <b className="font-semibold">bahiashops.com.ar/{revision.link}</b>
-        </p>
+        </p>}
       </>
     )
   }
@@ -130,14 +143,22 @@ function Aviso({ revision }) {
   return <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>✕ {texto}</p>
 }
 
-export default function CampoLink({ ref, link, revision, onEscribir, onSalir, onElegir }) {
+// etiqueta y ayuda: null para no mostrarlas (el panel). id: el del input, si
+// hay más de un campo en la pantalla. vistaPrevia: «Tu tienda va a estar en…»
+// debajo de «Disponible».
+export default function CampoLink({
+  ref, link, revision, onEscribir, onSalir, onElegir,
+  id = 'campo-link', etiqueta = '¿Cómo querés que sea tu web? *',
+  ayuda = 'Te recomendamos que pongas el nombre de tu proyecto y que no lo cambies.',
+  vistaPrevia = true, autoFocus = false,
+}) {
   const mal = ['en_uso', 'no_disponible', 'corto', 'numeros', 'largo', 'formato'].includes(revision.estado)
   const bien = revision.estado === 'disponible'
   const borde = mal ? '!border-red-400' : ''
 
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
-      <label htmlFor="campo-link" className="text-sm text-[#0a0a0a]/60 font-light">¿Cómo querés que sea tu web? *</label>
+      {etiqueta && <label htmlFor={id} className="text-sm text-[#0a0a0a]/60 font-light">{etiqueta}</label>}
       {/* El prefijo es fijo: se escribe solo lo de después de la barra. */}
       <div
         className={`${inputClasses} flex items-stretch !p-0 overflow-hidden bg-white focus-within:border-[#0a0a0a] focus-within:ring-1 focus-within:ring-[#0a0a0a]/20 ${borde}`}
@@ -147,15 +168,17 @@ export default function CampoLink({ ref, link, revision, onEscribir, onSalir, on
           bahiashops.com.ar/
         </span>
         <input
-          id="campo-link"
+          id={id}
           type="text"
+          aria-label={etiqueta ? undefined : 'Tu link'}
+          autoFocus={autoFocus}
           value={link}
           maxLength={60}
           autoComplete="off"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          aria-describedby="ayuda-link aviso-link"
+          aria-describedby={`${ayuda ? `ayuda-${id} ` : ''}aviso-${id}`}
           aria-invalid={mal || undefined}
           onChange={(e) => onEscribir(normalizarLink(e.target.value))}
           onBlur={onSalir}
@@ -163,11 +186,13 @@ export default function CampoLink({ ref, link, revision, onEscribir, onSalir, on
           className="flex-1 min-w-0 py-2.5 pr-3 pl-px bg-transparent outline-none border-0"
         />
       </div>
-      <span id="ayuda-link" className={ayudaClasses} style={fuenteAyuda}>
-        Te recomendamos que pongas el nombre de tu proyecto y que no lo cambies.
-      </span>
-      <div id="aviso-link" aria-live="polite" className="flex flex-col gap-1.5">
-        <Aviso revision={revision} />
+      {ayuda && (
+        <span id={`ayuda-${id}`} className={ayudaClasses} style={fuenteAyuda}>
+          {ayuda}
+        </span>
+      )}
+      <div id={`aviso-${id}`} aria-live="polite" className="flex flex-col gap-1.5">
+        <Aviso revision={revision} vistaPrevia={vistaPrevia} />
         {revision.estado === 'en_uso' && revision.sugerencias.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
             <span style={{ opacity: 0.6 }}>Probá con:</span>

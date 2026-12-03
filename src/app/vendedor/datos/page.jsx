@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -13,6 +13,7 @@ import BloqueEmailContacto from '@/components/BloqueEmailContacto'
 import { normalizarEmail } from '@/lib/emailContacto'
 import { CLAVE_CODIGO_EMAIL } from '@/lib/altaGuardada'
 import BloqueHorarios, { HORARIOS_INICIALES } from '../nuevo/BloqueHorarios'
+import TarjetaLinkNuevo, { proponerLinkNuevo } from './TarjetaLinkNuevo'
 import {
   inputClasses, selectClasses, fuenteTitulo, fuenteAyuda, ayudaClasses, labelClasses,
   btnNegro, btnNegroInactivo, btnAmarillo, pillActiva, pillInactiva, fuentePill,
@@ -58,6 +59,13 @@ export default function MisDatosVendedorPage() {
   const [guardado, setGuardado] = useState(false)
   const [avisoCategoria, setAvisoCategoria] = useState(null)
   const [modalCategoria, setModalCategoria] = useState(false)
+  // El nombre como está en la base, y si la tienda está bloqueada: para la
+  // tarjeta del link nuevo (TarjetaLinkNuevo), que aparece al guardar otro
+  // nombre.
+  const [nombreGuardado, setNombreGuardado] = useState('')
+  const [bloqueada, setBloqueada] = useState(false)
+  const [propuestaLink, setPropuestaLink] = useState(null)
+  const tarjetaLink = useRef(null)
 
   // ── Catálogos ──
   const [categorias, setCategorias] = useState([])
@@ -113,7 +121,7 @@ export default function MisDatosVendedorPage() {
 
       const { data: vendedor } = await supabase
         .from('vendedores')
-        .select('id, nombre_negocio, categoria_id, descripcion_corta, descripcion_larga, instagram, plataforma_sitio, sitio_web, red_social_secundaria_tipo, red_social_secundaria_url, horarios_estructurados, notas_horarios, tiempo_despacho')
+        .select('id, nombre_negocio, categoria_id, descripcion_corta, descripcion_larga, instagram, plataforma_sitio, sitio_web, red_social_secundaria_tipo, red_social_secundaria_url, horarios_estructurados, notas_horarios, tiempo_despacho, bloqueado')
         .eq('usuario_id', user.id)
         .maybeSingle()
 
@@ -121,6 +129,8 @@ export default function MisDatosVendedorPage() {
 
       setVendedorId(vendedor.id)
       setNombreNegocio(vendedor.nombre_negocio || '')
+      setNombreGuardado(vendedor.nombre_negocio || '')
+      setBloqueada(vendedor.bloqueado === true)
       setCategoriaId(vendedor.categoria_id ? String(vendedor.categoria_id) : '')
       setDescripcionCorta(vendedor.descripcion_corta || '')
       setDescripcionLarga(vendedor.descripcion_larga || '')
@@ -268,10 +278,23 @@ export default function MisDatosVendedorPage() {
     }
 
     setSellosOriginales(sellosSeleccionados)
+
+    // Otro nombre: ¿quiere que el link también cambie? El link nunca cambia
+    // solo. La tarjeta sale junto al aviso de guardado, ya revisada.
+    const nombreNuevo = nombreNegocio.trim() !== nombreGuardado.trim()
+    setNombreGuardado(nombreNegocio)
+    const propuesta = nombreNuevo && !bloqueada ? await proponerLinkNuevo(nombreNegocio) : null
+    if (propuesta || nombreNuevo) setPropuestaLink(propuesta)
+
     setGuardando(false)
     setGuardado(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  // La pantalla baja hasta la tarjeta del link cuando aparece.
+  useEffect(() => {
+    if (propuestaLink) tarjetaLink.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [propuestaLink])
 
   // ── Render ──
 
@@ -324,6 +347,16 @@ export default function MisDatosVendedorPage() {
               <div className="mb-6 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800">
                 ✓ Listo, guardamos tus cambios.
               </div>
+            )}
+
+            {propuestaLink && (
+              <TarjetaLinkNuevo
+                key={propuestaLink.sugerido}
+                ref={tarjetaLink}
+                propuesta={propuestaLink}
+                onDejar={() => setPropuestaLink(null)}
+                onCambiar={(link) => router.push(`/vendedor/perfil?nuevo-link=${encodeURIComponent(link)}`)}
+              />
             )}
 
             {avisoMail && (

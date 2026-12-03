@@ -211,3 +211,15 @@ export function problemaDelLinkEnLaBase(error) {
   if (error.code === '23514' && /slug/.test(texto)) return 'formato'
   return null
 }
+
+// La consulta de la dirección (?de=tienda, ?preview=1...) para llevarla al
+// redirigir: al link corregido (308) y del link anterior al nuevo (307).
+// parametros: los searchParams de la página. '' si no hay.
+export function consultaDeLaPagina(parametros) {
+  const busqueda = new URLSearchParams()
+  for (const [clave, valor] of Object.entries(parametros || {})) {
+    for (const v of [].concat(valor ?? [])) busqueda.append(clave, v)
+  }
+  const texto = busqueda.toString()
+  return texto ? `?${texto}` : ''
+}

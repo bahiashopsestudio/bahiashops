@@ -10,11 +10,15 @@
 //        tienda que se vea con ese link (no existe, sin publicar, bloqueada o
 //        cerrada). La vista previa del admin todavía la puede buscar.
 //   { tienda, consultada: true }         la tienda (también pausada).
+//   { tienda: null, consultada: true, destino }  un link viejo: la tienda lo
+//        cambió hace menos de 30 días y este lleva al nuevo (destino). Solo
+//        si la tienda se ve en público (privado.resolver_link, 069).
 //
 // Un 'reservado' sí se consulta: el admin se lo puede asignar a una tienda.
 
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { getServiceRoleClient } from '@/lib/supabase/admin'
 import { soloVendedoresConFicha } from '@/lib/vendedoresPublicos'
 import { puedeSerTienda } from '@/lib/linkTienda'
 
@@ -42,6 +46,12 @@ export const resolverLink = cache(async (link) => {
       .eq('slug', link)
   ).maybeSingle()
   if (error) console.error('[tienda/vendedor]', error.message)
+  if (data || error) return { tienda: data ?? null, consultada: true }
 
-  return { tienda: data ?? null, consultada: true }
+  // Ninguna tienda lo tiene hoy: ¿es el link anterior de una que lo cambió?
+  // El historial no se lee desde el navegador: va con service_role.
+  const { data: viejo, error: errorViejo } = await getServiceRoleClient()
+    .rpc('rpc_resolver_link', { p_slug: link })
+  if (errorViejo) console.error('[tienda/link-viejo]', errorViejo.message)
+  return { tienda: null, consultada: true, destino: viejo?.destino || null }
 })

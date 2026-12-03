@@ -2,19 +2,33 @@
 
 // El bloque "Tu link" de Mi negocio (/vendedor/perfil). Sigue el mockup aprobado
 // (mockup-tanda-a2.html). Los datos los trae la página de
-// /api/vendedor/link-propio: { link, ventasPorLink, vendidoPorLink, ahorro, especial }.
+// /api/vendedor/link-propio: { link, ventasPorLink, vendidoPorLink, ahorro, especial,
+// actual, anterior, anteriorHasta, proximoCambio }.
 //
-//   · apagado: la tienda sin publicar o en pausa. Siempre igual, sin botón, sin
-//     números y sin flechita, aunque haya quedado minimizado.
+//   · apagado: la tienda sin publicar o en pausa. Siempre igual, sin botón de
+//     copiar, sin números y sin flechita, aunque haya quedado minimizado.
 //   · abierto o minimizado: lo que eligió la tienda (se guarda en la base,
 //     migración 043).
 //
 // Si la tienda está bloqueada, la página no lo muestra.
+//
+// Cambiar el link (mockup-link-tienda.html, vistas 5 y 6): «Cambiar mi link»
+// al final del bloque abre ahí mismo el campo del alta con las reglas, que se
+// leen siempre antes de confirmar. Después del cambio, mientras el link
+// anterior lleva a la tienda, el aviso con la fecha; y en lugar de «Cambiar
+// mi link», cuándo puede volver a cambiarlo. Minimizado no se ofrece. La
+// tarjeta de Mis datos llega con un link ya elegido (linkSugerido): el bloque
+// se abre con el cambio y ese link cargado. También en el apagado: una tienda
+// pendiente o en pausa puede cambiarlo.
 
 import { useEffect, useRef, useState } from 'react'
 import CopiarLink from '@/components/CopiarLink'
+import CampoLink, { useRevisionLink } from '@/app/vendedor/nuevo/CampoLink'
 import { formatearMonto } from '@/lib/montos'
 import { textoPorcentaje, ultimoDiaQueVale } from '@/lib/comision'
+import { fechaLarga } from '@/lib/fechas'
+import { limpiarFinal } from '@/lib/linkTienda'
+import { btnNegro, btnNegroInactivo, btnLinea } from '@/lib/estilosVendedor'
 
 const VERDE = '#015444'
 const CELESTE = '#9cc3ea'
@@ -23,7 +37,9 @@ const FUENTE_TEXTO = { fontFamily: 'Poppins, sans-serif', fontWeight: 300 }
 const FUENTE_TITULO = { fontFamily: 'Fraunces, serif', fontWeight: 500, lineHeight: 1.2 }
 const EYEBROW = { fontSize: '10px', textTransform: 'uppercase', letterSpacing: '2px' }
 
-const TITULO = 'Quien compra por tu link, te cuesta la mitad'
+const TITULO = 'Que te compren por tu link te cuesta la mitad'
+const AZUL = '#4164fe'
+const ROJO = '#c2361f'
 
 function Flecha({ arriba }) {
   return (
@@ -70,12 +86,191 @@ function seleccionar(elemento) {
   } catch { /* se copia a mano igual */ }
 }
 
-function Apagado({ texto }) {
+// ¿Puede cambiar el link hoy? Necesita saber cuál tiene, y que hayan pasado
+// los 30 días del último cambio. La base manda proximoCambio y anterior solo
+// mientras están vigentes (privado.link_de_tienda, 069).
+function puedeCambiar(datos) {
+  return Boolean(datos?.actual && !datos.proximoCambio)
+}
+
+function esperaVigente(datos) {
+  return Boolean(datos?.actual && datos.proximoCambio)
+}
+
+const ERROR_CAMBIO = 'No pudimos cambiar tu link. Probá de nuevo en un rato.'
+const AVISO_BLOQUEADA = 'Tu tienda está bloqueada: por ahora no podés cambiar tu link.'
+const AVISO_CERRADA = 'Tu tienda está cerrada: no podés cambiar tu link.'
+
+const REGLAS = (actual) => [
+  <>Tu link anterior, <span style={{ overflowWrap: 'anywhere' }}>bahiashops.com.ar/{actual}</span>, va a seguir llevando a tu tienda durante 30 días. Actualizalo en tu Instagram, tus QR y donde lo hayas compartido.</>,
+  <>Pasados los 30 días, otra tienda puede usarlo.</>,
+  <>Vas a poder volver a cambiar tu link dentro de 30 días.</>,
+]
+
+// Vista 5: el campo del alta, las reglas y los botones, en una caja blanca
+// dentro del bloque. «Cambiar mi link» queda apagado hasta «✓ Disponible».
+function CambiarLink({ actual, inicial, onCancelar, onCambiado }) {
+  const [link, setLink] = useState(inicial || actual)
+  const [error, setError] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const { revision, revisar, mostrar } = useRevisionLink({ propio: true, actual })
+
+  // Al abrir: el link actual se ve como «es tu link actual» (sin preguntar);
+  // el que trae la tarjeta de Mis datos se revisa enseguida.
+  useEffect(() => {
+    revisar(limpiarFinal(inicial || actual), { demora: 0 })
+  }, [revisar, inicial, actual])
+
+  const elegido = limpiarFinal(link)
+  const listo = revision.estado === 'disponible' && revision.link === elegido
+
+  function escribir(valor) {
+    setLink(valor)
+    setError(null)
+    revisar(limpiarFinal(valor))
+  }
+
+  async function confirmar() {
+    if (!listo || enviando) return
+    setEnviando(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/vendedor/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: elegido }),
+      })
+      const datos = await res.json().catch(() => ({}))
+      switch (datos.estado) {
+        case 'ok':
+          onCambiado(datos)
+          return
+        case 'espera':
+          setError(`Ya cambiaste tu link hace poco. Vas a poder cambiarlo de nuevo el ${fechaLarga(datos.proximoCambio)}.`)
+          break
+        case 'en_uso':
+          mostrar({ estado: 'en_uso', link: elegido, sugerencias: Array.isArray(datos.sugerencias) ? datos.sugerencias : [] })
+          break
+        case 'no_disponible':
+          mostrar({ estado: 'no_disponible', link: elegido })
+          break
+        case 'mismo':
+          mostrar({ estado: 'actual', link: elegido })
+          break
+        case 'invalido':
+          mostrar({ estado: datos.motivo || 'formato', link: elegido })
+          break
+        case 'bloqueada':
+          setError(AVISO_BLOQUEADA)
+          break
+        case 'cerrada':
+          setError(AVISO_CERRADA)
+          break
+        default:
+          setError(datos.error || ERROR_CAMBIO)
+      }
+    } catch {
+      setError(ERROR_CAMBIO)
+    }
+    setEnviando(false)
+  }
+
+  return (
+    <div className="flex flex-col" style={{ backgroundColor: '#ffffff', color: '#0a0a0a', borderRadius: '12px', padding: '18px', gap: '10px', fontFamily: "'Inter', sans-serif" }}>
+      <p className="m-0" style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'rgba(10,10,10,0.55)' }}>Cambiar tu link</p>
+      <CampoLink
+        id="campo-link-panel"
+        etiqueta={null}
+        ayuda={null}
+        vistaPrevia={false}
+        autoFocus
+        link={link}
+        revision={revision}
+        onEscribir={escribir}
+        onSalir={() => revisar(elegido, { demora: 0, siCambio: true })}
+        onElegir={(s) => { setLink(s); setError(null); revisar(s, { demora: 0 }) }}
+      />
+      <ul className="p-0 flex flex-col" style={{ listStyle: 'none', fontSize: '13px', lineHeight: 1.5, gap: '8px', margin: '6px 0 4px' }}>
+        {REGLAS(actual).map((texto, i) => (
+          <li key={i} className="flex" style={{ gap: '8px' }}>
+            <span aria-hidden="true" className="shrink-0 rounded-full" style={{ width: '6px', height: '6px', backgroundColor: AZUL, marginTop: '7px' }} />
+            <span>{texto}</span>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: ROJO }}>{error}</p>}
+      <div className="flex" style={{ gap: '8px' }}>
+        <button type="button" onClick={onCancelar} className={`${btnLinea} flex-1 px-2 py-3 whitespace-nowrap`}>Cancelar</button>
+        <button
+          type="button"
+          onClick={confirmar}
+          disabled={!listo || enviando}
+          className={`${listo && !enviando ? btnNegro : btnNegroInactivo} flex-1 px-2 py-3 whitespace-nowrap`}
+        >
+          {enviando ? 'Cambiando…' : 'Cambiar mi link'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Vista 6: el link anterior todavía lleva a la tienda. Mismo estilo que el de
+// la comisión especial; la fecha, sin año y en hora de Argentina.
+function AvisoAnterior({ datos }) {
+  if (!datos.anterior || !datos.anteriorHasta) return null
+  return (
+    <div style={{ backgroundColor: CELESTE, color: VERDE, borderRadius: '10px', padding: '11px 14px', fontSize: '13px', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+      Tu link anterior, <b style={{ fontWeight: 600 }}>bahiashops.com.ar/{datos.anterior}</b>, lleva a tu tienda hasta el{' '}
+      <b style={{ fontWeight: 600 }}>{fechaLarga(datos.anteriorHasta)}</b>. Acordate de cambiarlo donde lo hayas compartido.
+    </div>
+  )
+}
+
+// La última línea del bloque: «Cambiar mi link», o cuándo puede volver a
+// cambiarlo (vista 6). claro: sobre el verde; si no, sobre el gris del apagado.
+function PieCambio({ datos, claro, onAbrir }) {
+  if (esperaVigente(datos)) {
+    return (
+      <p className="m-0" style={{ fontSize: '11.5px', fontWeight: 300, color: claro ? 'rgba(156,195,234,0.6)' : 'rgba(10,10,10,0.45)' }}>
+        Vas a poder cambiar tu link de nuevo el {fechaLarga(datos.proximoCambio)}.
+      </p>
+    )
+  }
+  if (!puedeCambiar(datos)) return null
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      className="self-start p-0 cursor-pointer underline"
+      style={{ background: 'none', border: 'none', fontSize: '12.5px', textUnderlineOffset: '2px', color: claro ? CELESTE : 'rgba(10,10,10,0.6)' }}
+    >
+      Cambiar mi link
+    </button>
+  )
+}
+
+// El final del bloque: el cambio abierto, o la línea para abrirlo.
+function Cambio({ datos, claro, cambio }) {
+  if (cambio.abierto && puedeCambiar(datos)) {
+    return (
+      <CambiarLink
+        actual={datos.actual}
+        inicial={cambio.inicial}
+        onCancelar={cambio.cerrar}
+        onCambiado={cambio.alCambiar}
+      />
+    )
+  }
+  return <PieCambio datos={datos} claro={claro} onAbrir={cambio.abrir} />
+}
+
+function Apagado({ texto, datos, cambio }) {
   return (
     <div className="rounded-2xl flex flex-col" style={{ backgroundColor: '#f3f5f4', padding: '22px', gap: '14px' }}>
       <p className="m-0" style={{ ...EYEBROW, color: 'rgba(10,10,10,0.3)' }}>Tu link</p>
       <h3 className="m-0 text-[20px] md:text-[22px]" style={{ ...FUENTE_TITULO, color: 'rgba(10,10,10,0.55)' }}>{TITULO}</h3>
       <p className="m-0" style={{ ...FUENTE_TEXTO, fontSize: '13px', lineHeight: 1.6, color: 'rgba(10,10,10,0.45)' }}>{texto}</p>
+      {datos && !datos.error && <Cambio datos={datos} claro={false} cambio={cambio} />}
     </div>
   )
 }
@@ -121,7 +316,7 @@ function Numero({ valor, texto, primero }) {
   )
 }
 
-function Abierto({ datos, onMinimizar }) {
+function Abierto({ datos, onMinimizar, cambio }) {
   const textoLink = useRef(null)
   const { especial, ventasPorLink } = datos
 
@@ -143,6 +338,8 @@ function Abierto({ datos, onMinimizar }) {
         </span>
         <CopiarLink link={datos.link} variante="oscuro" onFallo={() => seleccionar(textoLink.current)} />
       </div>
+
+      <AvisoAnterior datos={datos} />
 
       {especial && (
         <div style={{ backgroundColor: CELESTE, color: VERDE, borderRadius: '10px', padding: '11px 14px', fontSize: '13px', lineHeight: 1.5 }}>
@@ -167,14 +364,29 @@ function Abierto({ datos, onMinimizar }) {
       <p className="m-0" style={{ fontSize: '11.5px', fontWeight: 300, color: 'rgba(156,195,234,0.6)' }}>
         Cada vez que alguien lo toca, vale 48 horas. Compartilo seguido.
       </p>
+
+      <Cambio datos={datos} claro cambio={cambio} />
     </div>
   )
 }
 
 // datos: lo de la ruta, o { error }. textoApagado: el motivo si el link no anda.
-export default function BloqueLinkPropio({ datos, textoApagado, minimizado, onCambiarMinimizado }) {
+// linkSugerido: el link elegido en la tarjeta de Mis datos (abre el cambio con
+// ese link cargado). onLinkCambiado(respuesta): la página pone el link nuevo
+// en los datos (lo que devuelve POST /api/vendedor/link).
+export default function BloqueLinkPropio({ datos, textoApagado, minimizado, onCambiarMinimizado, linkSugerido = null, onLinkCambiado }) {
+  const [abierto, setAbierto] = useState(Boolean(linkSugerido))
+  const [inicial, setInicial] = useState(linkSugerido)
+  const cambio = {
+    abierto,
+    inicial,
+    abrir: () => { setInicial(null); setAbierto(true) },
+    cerrar: () => { setInicial(null); setAbierto(false) },
+    alCambiar: (respuesta) => { setInicial(null); setAbierto(false); onLinkCambiado?.(respuesta) },
+  }
+
   // No depende de la ruta: se ve aunque la ruta falle.
-  if (textoApagado) return <Apagado texto={textoApagado} />
+  if (textoApagado) return <Apagado texto={textoApagado} datos={datos} cambio={cambio} />
   if (!datos) return null
 
   if (datos.error) {
@@ -183,5 +395,5 @@ export default function BloqueLinkPropio({ datos, textoApagado, minimizado, onCa
 
   return minimizado
     ? <Minimizado datos={datos} onAbrir={() => onCambiarMinimizado(false)} />
-    : <Abierto datos={datos} onMinimizar={() => onCambiarMinimizado(true)} />
+    : <Abierto datos={datos} onMinimizar={() => onCambiarMinimizado(true)} cambio={cambio} />
 }

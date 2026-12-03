@@ -1,10 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
-import { notFound, permanentRedirect } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin'
 import { tiendaPausada } from '@/lib/vendedoresPublicos'
 import { resenasPublicadas } from '@/lib/resenasServidor'
 import { puntajeDe } from '@/lib/resenas'
-import { rutaTienda, linkCorregido } from '@/lib/linkTienda'
+import { rutaTienda, linkCorregido, consultaDeLaPagina } from '@/lib/linkTienda'
 import { resolverLink, CAMPOS_TIENDA } from '@/lib/resolverLink'
 import TiendaContent from './TiendaContent'
 import TiendaPausada from './TiendaPausada'
@@ -27,16 +27,6 @@ function linkEscrito(slug) {
   } catch {
     return slug
   }
-}
-
-// La consulta (?de=tienda, ?preview=1...) para llevarla al link corregido.
-function consulta(parametros) {
-  const busqueda = new URLSearchParams()
-  for (const [clave, valor] of Object.entries(parametros || {})) {
-    for (const v of [].concat(valor ?? [])) busqueda.append(clave, v)
-  }
-  const texto = busqueda.toString()
-  return texto ? `?${texto}` : ''
 }
 
 // ── SEO ──
@@ -82,11 +72,16 @@ export default async function TiendaPage({ params, searchParams }) {
   // link normalizado, con la misma consulta. Ahí se decide como siempre (si
   // no hay tienda, 404: /OFICIAL → /oficial → 404).
   const corregido = linkCorregido(linkEscrito(slug))
-  if (corregido) permanentRedirect(`${rutaTienda(corregido)}${consulta(parametros)}`)
+  if (corregido) permanentRedirect(`${rutaTienda(corregido)}${consultaDeLaPagina(parametros)}`)
 
   // Fuera de formato o una ruta del sitio: 404 sin consultar la base.
-  const { tienda: publicada, consultada } = await resolverLink(slug)
+  const { tienda: publicada, consultada, destino } = await resolverLink(slug)
   if (!consultada) notFound()
+
+  // El link anterior de una tienda que lo cambió (hasta 30 días): 307 al
+  // nuevo, con la misma consulta (?de=tienda se anota allá, ?preview sigue).
+  // Temporal: pasados los 30 días ese link es 404 y otra tienda lo puede usar.
+  if (destino) redirect(`${rutaTienda(destino)}${consultaDeLaPagina(parametros)}`)
 
   // Vista normal: sólo tiendas publicadas, no bloqueadas y no cerradas. Para
   // el visitante esas situaciones son la misma: el 404 de siempre, sin decir
