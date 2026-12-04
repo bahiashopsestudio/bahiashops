@@ -5,6 +5,7 @@ import { SITIO_URL } from "@/lib/sitio";
 import BotonContacto from '@/components/BotonContacto';
 import LimpiezaDeSesion from '@/components/LimpiezaDeSesion';
 import Footer from '@/components/Footer';
+import BarraDeCarga from '@/components/BarraDeCarga';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <BarraDeCarga />
         <CarritoProvider>
           <LimpiezaDeSesion />
           {children}
