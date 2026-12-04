@@ -72,7 +72,7 @@ function getImageUrl(media) {
 // COMPONENTE PRINCIPAL
 // ═══════════════════════════════════════════════════════════
 
-export default function HomeContent({ categorias, recientes, elegidos, vendedoresMapa = [], destacados = [], colecciones = [] }) {
+export default function HomeContent({ categorias, recientes, elegidos, vendedoresMapa = [], todos = [], porCategoria = {}, colecciones = [] }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { agregar } = useCarrito()
 
@@ -279,7 +279,7 @@ export default function HomeContent({ categorias, recientes, elegidos, vendedore
 
 
           {/* ═══ PRODUCTOS DESTACADOS ═══ */}
-          <ProductosDestacados categorias={categorias} productos={destacados} />
+          <ProductosDestacados categorias={categorias} todos={todos} porCategoria={porCategoria} />
 
 
           {/* ═══ COLECCIONES ═══ */}

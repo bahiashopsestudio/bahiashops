@@ -19,6 +19,7 @@
 
 import { NextResponse } from 'next/server'
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin'
+import { rehacerHome } from '@/lib/rehacerHome'
 
 const MAX_MOTIVO = 1000
 const NO_SE_PUDO = 'No se pudo guardar la moderación.'
@@ -63,6 +64,7 @@ export async function POST(request, { params }) {
     if (data?.resultado !== 'rechazado') return NextResponse.json({ error: 'Este producto ya está rechazado.' }, { status: 409 })
 
     console.log(`Moderación: producto ${id} rechazado por ${adminUser.id} (${data.denuncias_resueltas || 0} denuncia(s) resuelta(s)).`)
+    rehacerHome('producto rechazado')
     return NextResponse.json({ ok: true, estado: 'rechazado', denuncias_resueltas: data.denuncias_resueltas || 0 })
   }
 
@@ -80,5 +82,6 @@ async function actualizar(admin, id, adminUser, cambios, condicion, yaModerado) 
   if (!data) return NextResponse.json({ error: yaModerado }, { status: 409 })
 
   console.log(`Moderación: producto ${id} (${Object.keys(cambios).join(', ')}) por ${adminUser.id}.`)
+  rehacerHome('moderación de producto')
   return NextResponse.json({ ok: true, estado: data.estado })
 }

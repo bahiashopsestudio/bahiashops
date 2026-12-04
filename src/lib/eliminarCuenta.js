@@ -17,6 +17,7 @@
 // adentro). La base cancela los pendientes directamente.
 
 import { cancelarSuscripcionesVivas } from '@/lib/suscripcionesServidor'
+import { rehacerHome } from '@/lib/rehacerHome'
 
 // Si la suscripción al plan no se puede cancelar en Mercado Pago, no se
 // elimina nada (la base también lo frena: BS423, migración 048).
@@ -156,6 +157,10 @@ export async function eliminarCuenta(admin, userId) {
   const tienda = data.tienda && typeof data.tienda === 'object' ? data.tienda : null
 
   console.log(`Eliminar cuenta ${userId}: ${data.resultado}${tienda ? ` (tienda ${tienda.id} ${tienda.accion})` : ''}.`)
+  // Con tienda, la home deja de mostrarla (y a sus productos) ya. Las tres
+  // puertas (cuenta/cerrar, admin/cuentas/[id]/cerrar, rechazar-condiciones)
+  // pasan por acá.
+  if (tienda) rehacerHome('cuenta con tienda cerrada')
   return {
     ok: true,
     resultado: data.resultado,

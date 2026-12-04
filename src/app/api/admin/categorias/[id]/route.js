@@ -5,6 +5,7 @@
 
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
+import { rehacerHome } from '@/lib/rehacerHome';
 
 export async function PUT(request, { params }) {
   const admin_user = await verificarAdmin();
@@ -32,5 +33,6 @@ export async function PUT(request, { params }) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  rehacerHome('categoría abierta o cerrada');
   return NextResponse.json({ categoria: data });
 }

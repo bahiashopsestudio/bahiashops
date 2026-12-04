@@ -21,6 +21,7 @@ import {
   buscarCobrosMp, cambiarMontoMp, cancelarSuscripcionMp, crearPreferenciaMp, crearSuscripcionMp,
   idDePlataforma, leerCobroMp, mailDePlataforma, leerPagoDePlataformaMp, leerSuscripcionMp,
 } from '@/lib/mercadopago/suscripciones'
+import { rehacerHomeSiCambioElPlan } from '@/lib/rehacerHome'
 
 const ahoraIso = () => new Date().toISOString()
 
@@ -59,6 +60,8 @@ async function registrarCobro(admin, suscripcionId, d) {
     console.error('[suscripciones/cobro]', suscripcionId, d.mp_cobro_id, d.mp_pago_id, error?.message || data?.motivo)
     return { ok: false }
   }
+  // Un cobro aprobado (o rechazado) puede devolver o pausar productos (050).
+  rehacerHomeSiCambioElPlan(data?.ajuste, 'cobro de suscripción')
   return { ok: true }
 }
 
@@ -318,8 +321,9 @@ export async function cancelarCaidasPorFaltaDePago(admin, { vendedorId = null } 
 // pg_cron) y, por falta de pago, que se cancele en Mercado Pago. Para el panel
 // y el alta. Nunca lanza.
 export async function ponerAlDiaLaCaida(admin, vendedorId) {
-  const { error } = await admin.rpc('rpc_ajustar_productos_al_plan', { p_vendedor_id: vendedorId })
+  const { data: ajuste, error } = await admin.rpc('rpc_ajustar_productos_al_plan', { p_vendedor_id: vendedorId })
   if (error) console.error('[suscripciones/ajustar]', vendedorId, error.message)
+  else rehacerHomeSiCambioElPlan(ajuste, 'plan puesto al día')
   await cancelarCaidasPorFaltaDePago(admin, { vendedorId })
 }
 

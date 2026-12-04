@@ -29,6 +29,7 @@ const raiz = new URL('../', import.meta.url)
 const loader = `
 const src = ${JSON.stringify(new URL('src/', raiz).href)}
 const falsos = {
+  'next/cache': 'export function revalidatePath(p) { (globalThis.__rehechas ||= []).push(p) }',
   'next/server': 'export const NextResponse = { json: (body, init) => ({ body, status: (init && init.status) || 200 }) }',
   'next/headers': 'export async function cookies() { return { getAll: () => [], delete() {} } }',
   '@/lib/supabase/server': 'export async function createClient() { return globalThis.__f.sesion }',

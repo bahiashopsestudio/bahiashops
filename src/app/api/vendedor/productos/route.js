@@ -30,6 +30,7 @@ import { validarProducto, moderarProducto } from '@/lib/productos'
 import { guardarProducto } from '@/lib/guardarProducto'
 import { planDeLaTienda } from '@/lib/planDeLaTienda'
 import { cuerpoDeTope } from '@/lib/planes'
+import { rehacerHome } from '@/lib/rehacerHome'
 
 export async function POST(request) {
   const { respuesta, vendedor, admin } = await tiendaDeLaSesion('productos/alta')
@@ -56,5 +57,6 @@ export async function POST(request) {
   const r = await guardarProducto(admin, { vendedorId: vendedor.id, validado, avisos: moderacion.avisos })
   if (!r.ok) return NextResponse.json(r.motivo ? cuerpoDeTope(r) : { error: r.error }, { status: r.status })
 
+  rehacerHome('alta de producto')
   return NextResponse.json({ ok: true, id: r.id, estado: r.estado })
 }

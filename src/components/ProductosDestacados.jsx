@@ -9,8 +9,6 @@ import BarraScrollCustom from '@/components/BarraScrollCustom'
 import { useDragScroll } from '@/hooks/useDragScroll'
 import { pideVariante, nombreVariante } from '@/lib/variantes'
 
-const MAX_POR_CATEGORIA = 10
-
 const ESTILO_BOTON = {
   fontFamily: "'Inter', sans-serif",
   fontSize: '12px',
@@ -28,7 +26,13 @@ function getFoto(media) {
   return sorted[0]?.url || null
 }
 
-export default function ProductosDestacados({ categorias, productos }) {
+// Las listas vienen armadas del servidor ((home)/page.js): `todos` para la
+// pastilla «Todos» y `porCategoria` (id de categoría → lista) para cada una,
+// hasta 10 productos cada una. Una categoría incluye también los productos
+// que la tienen como secundaria, como la página de la categoría. Las
+// categorías sin productos siguen en las pastillas, con su estado vacío: así
+// se ve qué se puede encontrar en el sitio aunque todavía no haya.
+export default function ProductosDestacados({ categorias, todos = [], porCategoria = {} }) {
   const { agregar } = useCarrito()
   const [categoriaActiva, setCategoriaActiva] = useState(null)
   const [visible, setVisible] = useState(true)
@@ -36,11 +40,8 @@ export default function ProductosDestacados({ categorias, productos }) {
   const pillsRef = useRef(null)
   useDragScroll(pillsRef)
 
-  const productosFiltrados = (
-    categoriaActiva
-      ? productos.filter((p) => p.categoria_id === categoriaActiva)
-      : productos
-  ).slice(0, MAX_POR_CATEGORIA)
+  const productosFiltrados =
+    categoriaActiva === null ? todos : porCategoria[categoriaActiva] || []
 
   function cambiarCategoria(id) {
     if (id === categoriaActiva) return

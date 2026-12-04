@@ -248,8 +248,9 @@ export async function DELETE() {
   if (baja) {
     console.log(`[suscripcion] tienda ${vendedor.id}: dio de baja la suscripción ${fila.id}.`)
     // Si ya no tenía días pagos (por ejemplo, en la gracia), cae ahora mismo.
-    const { error: errorAjuste } = await admin.rpc('rpc_ajustar_productos_al_plan', { p_vendedor_id: vendedor.id })
+    const { data: ajuste, error: errorAjuste } = await admin.rpc('rpc_ajustar_productos_al_plan', { p_vendedor_id: vendedor.id })
     if (errorAjuste) console.error('[suscripcion/baja/ajustar]', vendedor.id, errorAjuste.message)
+    else rehacerHomeSiCambioElPlan(ajuste, 'baja de suscripción')
   }
   return NextResponse.json({ ok: true, baja })
 }

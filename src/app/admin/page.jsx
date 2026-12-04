@@ -250,6 +250,100 @@ function TarjetaVotos({ preguntas, error }) {
   )
 }
 
+function IconoRefrescar() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+    </svg>
+  )
+}
+
+// «Actualizar la home»: la home queda guardada y se rehace sola cada 5
+// minutos, o al momento con lo que se hace desde la app. Esto es para lo que
+// se cambia desde el panel de Supabase (destacados, barrios).
+// POST /api/admin/rehacer-home.
+function TarjetaRehacerHome() {
+  const [estado, setEstado] = useState('listo') // listo | enviando | hecho | error
+  const [hora, setHora] = useState('')
+
+  async function rehacer() {
+    setEstado('enviando')
+    try {
+      const res = await fetch('/api/admin/rehacer-home', { method: 'POST' })
+      if (!res.ok) throw new Error(String(res.status))
+      setHora(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }))
+      setEstado('hecho')
+    } catch (err) {
+      console.error('No se pudo actualizar la home', err?.message || err)
+      setEstado('error')
+    }
+  }
+
+  return (
+    <div
+      style={{
+        backgroundColor: '#ffffff',
+        borderRadius: '10px',
+        padding: '28px',
+        border: '1px solid rgba(10,10,10,0.06)',
+        minHeight: '160px',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div
+        style={{
+          width: '36px', height: '36px', borderRadius: '8px',
+          backgroundColor: '#d0f0e0', color: '#1a7a4a',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px',
+        }}
+      >
+        <IconoRefrescar />
+      </div>
+
+      <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '15px', fontWeight: 500, color: '#0a0a0a', marginBottom: '6px' }}>
+        Actualizar la home
+      </p>
+      <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '12px', fontWeight: 300, color: 'rgba(10,10,10,0.5)', lineHeight: 1.5, flex: 1 }}>
+        La home se actualiza sola cada 5 minutos y al momento con lo que se hace desde la página. Usalo si cambiaste algo desde Supabase, como un destacado.
+      </p>
+
+      {estado === 'hecho' && (
+        <p role="status" style={{ fontFamily: "'Inter', sans-serif", fontSize: '12px', fontWeight: 500, color: '#1a7a4a', marginTop: '8px' }}>
+          Listo ({hora}): la próxima visita ya ve la home nueva.
+        </p>
+      )}
+      {estado === 'error' && (
+        <p role="alert" style={{ fontFamily: "'Inter', sans-serif", fontSize: '12px', fontWeight: 500, color: '#cc152b', marginTop: '8px' }}>
+          No se pudo actualizar. Probá de nuevo.
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={rehacer}
+        disabled={estado === 'enviando'}
+        style={{
+          alignSelf: 'flex-start',
+          marginTop: '14px',
+          fontFamily: "'Inter', sans-serif",
+          fontSize: '12px',
+          fontWeight: 500,
+          color: '#ffffff',
+          backgroundColor: '#0a0a0a',
+          border: '1px solid #0a0a0a',
+          borderRadius: '4px',
+          padding: '8px 16px',
+          cursor: estado === 'enviando' ? 'default' : 'pointer',
+          opacity: estado === 'enviando' ? 0.6 : 1,
+        }}
+      >
+        {estado === 'enviando' ? 'Actualizando…' : 'Actualizar ahora'}
+      </button>
+    </div>
+  )
+}
+
 export default function AdminDashboard() {
   const [esAdmin, setEsAdmin] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -605,6 +699,7 @@ export default function AdminDashboard() {
               flecha="Buscar una cuenta →"
             />
             <TarjetaVotos preguntas={votos} error={errorVotos} />
+            <TarjetaRehacerHome />
           </div>
         </div>
       </div>

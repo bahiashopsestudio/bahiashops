@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { crearClientePublico } from '@/lib/supabase/publico'
 import HomeContent from '@/components/HomeContent'
 import {
   soloVendedoresPublicados,
@@ -17,105 +17,176 @@ export const metadata = {
   alternates: { canonical: '/' },
 }
 
+// La home queda guardada y se rehace sola cada 5 minutos: Vercel le muestra a
+// todos la última versión al instante y, vencida, la próxima visita dispara
+// una nueva por detrás. Las acciones que cambian lo que se ve acá la rehacen
+// al momento con rehacerHome() (src/lib/rehacerHome.js); estos 5 minutos son
+// la red para lo que no avisa (logo o nombre de una tienda, puntajes, lo que
+// se cambia desde el panel de Supabase). Tiene que ser un número escrito tal
+// cual: Next no acepta 5 * 60 acá.
+export const revalidate = 300
+
+// Cuántos productos muestra el carrusel en «Todos» y en cada categoría.
+const POR_CATEGORIA = 10
+
+// Seguridad: lo que se arma acá lo ve cualquiera, así que se lee con el
+// cliente público (anónimo, sin cookies, sujeto a RLS como un visitante):
+// nunca queda guardado algo que solo ve la dueña de una tienda o el admin.
+// Encima de RLS van los filtros de siempre (estado 'activo' y
+// soloProductosPublicados / soloVendedoresPublicados).
+//
+// El !inner en el vendedor no es decorativo: sin él la tienda despublicada o
+// bloqueada llega como vendedor null y el producto se muestra igual. El barrio
+// viene dentro de la tienda.
+const VENDEDOR = 'vendedor:vendedores!inner(id, nombre_negocio, slug, estado_validacion, bloqueado, barrio:barrios(nombre))'
+const MEDIA = 'media:producto_media(url, es_principal, orden)'
+
+// Si una consulta falla se corta con error en lugar de seguir con la sección
+// vacía: así Next sigue mostrando la última home buena en vez de guardar una
+// vacía por 5 minutos. (Contra: un `next build` con Supabase caído falla, porque
+// la home se arma al publicar.)
+function datosODeError(resultado, etiqueta) {
+  if (resultado.error) {
+    console.error(`[home/${etiqueta}]`, resultado.error.message)
+    throw new Error(`No se pudo leer la home (${etiqueta})`)
+  }
+  return resultado.data || []
+}
+
+// A la página viaja solo la foto principal de cada producto (la misma que
+// elegían las tarjetas en el navegador: la marcada principal o, si no hay, la
+// de menor orden), y el nombre del barrio aparte.
+function paraLaTarjeta(producto) {
+  const media = producto.media || []
+  const principal =
+    media.find((m) => m.es_principal) ||
+    [...media].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))[0]
+  const { barrio, ...vendedor } = producto.vendedor || {}
+  return {
+    ...producto,
+    media: principal ? [principal] : [],
+    vendedor,
+    barrioNombre: barrio?.nombre || null,
+  }
+}
+
+// Los productos del carrusel: activos, de tiendas publicadas, los destacados
+// primero y después los más nuevos. Con categoría, también los que la tienen
+// como secundaria, con el mismo criterio que la página de la categoría
+// (src/app/categoria/[slug]/CategoriaContent.jsx).
+function consultaCarrusel(supabase, categoriaId = null) {
+  let consulta = supabase
+    .from('productos')
+    .select(`
+      id, nombre, precio, categoria_id, categoria_secundaria_id, creado_en, tiene_variantes, propiedad_1_nombre,
+      variantes:producto_variantes(id),
+      ${VENDEDOR},
+      ${MEDIA}
+    `)
+    .eq('estado', 'activo')
+  if (categoriaId !== null) {
+    consulta = consulta.or(`categoria_id.eq.${categoriaId},categoria_secundaria_id.eq.${categoriaId}`)
+  }
+  return soloProductosPublicados(
+    consulta
+      .order('destacado', { ascending: false })
+      .order('creado_en', { ascending: false })
+  ).limit(POR_CATEGORIA)
+}
+
 export default async function Home() {
-  const supabase = await createClient()
+  const supabase = crearClientePublico()
 
   // ── Categorías activas ──
-  const { data: categorias, error: errorCategorias } = await supabase
+  // Apenas llegan, salen las consultas del carrusel por categoría, sin
+  // esperar al resto: dos rondas en total, cada una en paralelo.
+  const categoriasP = supabase
     .from('categorias')
     .select('id, nombre, slug, orden')
     .eq('activa', true)
     .order('orden')
-  if (errorCategorias) console.error('[home/categorias]', errorCategorias.message)
+    .then((r) => datosODeError(r, 'categorias'))
 
-  // ── Productos recientes (activos, con foto principal y vendedor) ──
-  // El !inner en el vendedor no es decorativo: sin él la tienda despublicada
-  // o bloqueada llega como vendedor null y el producto se muestra igual.
-  const { data: recientes, error: errorRecientes } = await soloProductosPublicados(
-    supabase
-      .from('productos')
-      .select(`
-        id, nombre, precio, precio_anterior, creado_en,
-        vendedor:vendedores!inner(id, nombre_negocio, slug, barrio_id, estado_validacion, bloqueado),
-        media:producto_media(url, es_principal, orden)
-      `)
-      .eq('estado', 'activo')
-      .order('creado_en', { ascending: false })
-  ).limit(12)
-  if (errorRecientes) console.error('[home/productos-recientes]', errorRecientes.message)
-
-  // ── Elegidos de la semana (destacados) ──
-  const { data: elegidosRaw, error: errorElegidos } = await soloProductosPublicados(
-    supabase
-      .from('productos')
-      .select(`
-        id, nombre, precio, precio_anterior, tiene_variantes, propiedad_1_nombre,
-        variantes:producto_variantes(id),
-        vendedor:vendedores!inner(id, nombre_negocio, slug, barrio_id, estado_validacion, bloqueado),
-        media:producto_media(url, es_principal, orden)
-      `)
-      .eq('estado', 'activo')
-      .eq('destacado', true)
-  ).limit(8)
-  if (errorElegidos) console.error('[home/productos-elegidos]', errorElegidos.message)
-
-  // ── Vendedores con ubicación (para el mapa) ──
-  const { data: vendedoresMapa, error: errorVendedoresMapa } = await soloVendedoresPublicados(
-    supabase
-      .from('vendedores')
-      .select('id, nombre_negocio, slug, latitud, longitud, direccion_visible, barrio_id, logo_url, descripcion_corta, puntaje:puntajes_tiendas(cantidad, promedio)')
-      .not('latitud', 'is', null)
-      .not('longitud', 'is', null)
-  )
-  if (errorVendedoresMapa) console.error('[home/vendedores-mapa]', errorVendedoresMapa.message)
-
-  // ── Productos destacados (para el carrusel filtrable por categoría) ──
-  const { data: destacadosRaw, error: errorDestacados } = await soloProductosPublicados(
-    supabase
-      .from('productos')
-      .select(`
-        id, nombre, precio, categoria_id, creado_en, tiene_variantes, propiedad_1_nombre,
-        variantes:producto_variantes(id),
-        vendedor:vendedores!inner(id, nombre_negocio, barrio_id, estado_validacion, bloqueado),
-        media:producto_media(url, es_principal, orden)
-      `)
-      .eq('estado', 'activo')
-      .order('destacado', { ascending: false })
-      .order('creado_en', { ascending: false })
-  ).limit(200)
-  if (errorDestacados) console.error('[home/productos-destacados]', errorDestacados.message)
-
-  const { data: barrios, error: errorBarrios } = await supabase
-    .from('barrios')
-    .select('id, nombre')
-  if (errorBarrios) console.error('[home/barrios]', errorBarrios.message)
-
-  const barriosMap = new Map((barrios || []).map((b) => [b.id, b.nombre]))
-
-  const conBarrio = (p) => ({
-    ...p,
-    barrioNombre: p.vendedor?.barrio_id ? barriosMap.get(p.vendedor.barrio_id) || null : null,
+  const porCategoriaP = categoriasP.then(async (categorias) => {
+    const listas = await Promise.all(
+      categorias.map((c) =>
+        consultaCarrusel(supabase, c.id).then((r) => datosODeError(r, `carrusel-${c.slug}`))
+      )
+    )
+    return Object.fromEntries(
+      categorias.map((c, i) => [c.id, listas[i].map(paraLaTarjeta)])
+    )
   })
 
-  const elegidos = (elegidosRaw || []).map(conBarrio)
-  const destacados = (destacadosRaw || []).map(conBarrio)
+  const [
+    categorias,
+    porCategoria,
+    recientes,
+    elegidos,
+    vendedoresMapa,
+    todos,
+    colecciones,
+  ] = await Promise.all([
+    categoriasP,
+    porCategoriaP,
 
-  // ── Colecciones activas (cápsulas editoriales) ──
-  const { data: colecciones, error: errorColecciones } = await supabase
-    .from('colecciones')
-    .select('id, nombre, slug, descripcion, imagen_url')
-    .eq('activa', true)
-    .order('orden')
-  if (errorColecciones) console.error('[home/colecciones]', errorColecciones.message)
+    // ── Productos recientes (activos, con foto principal y vendedor) ──
+    soloProductosPublicados(
+      supabase
+        .from('productos')
+        .select(`id, nombre, precio, precio_anterior, creado_en, ${VENDEDOR}, ${MEDIA}`)
+        .eq('estado', 'activo')
+        .order('creado_en', { ascending: false })
+    ).limit(12).then((r) => datosODeError(r, 'productos-recientes')),
+
+    // ── Elegidos de la semana (destacados) ──
+    soloProductosPublicados(
+      supabase
+        .from('productos')
+        .select(`
+          id, nombre, precio, precio_anterior, tiene_variantes, propiedad_1_nombre,
+          variantes:producto_variantes(id),
+          ${VENDEDOR},
+          ${MEDIA}
+        `)
+        .eq('estado', 'activo')
+        .eq('destacado', true)
+    ).limit(8).then((r) => datosODeError(r, 'productos-elegidos')),
+
+    // ── Vendedores con ubicación (para el mapa) ──
+    // Son las columnas públicas de 'vendedores': con «solo zona» la latitud y
+    // la longitud ya son el centro redondeado de la zona (lo escribe
+    // api/vendedor/ubicacion); el punto exacto vive en vendedores_privado,
+    // que esto no lee.
+    soloVendedoresPublicados(
+      supabase
+        .from('vendedores')
+        .select('id, nombre_negocio, slug, latitud, longitud, direccion_visible, barrio_id, logo_url, descripcion_corta, puntaje:puntajes_tiendas(cantidad, promedio)')
+        .not('latitud', 'is', null)
+        .not('longitud', 'is', null)
+    ).then((r) => datosODeError(r, 'vendedores-mapa')),
+
+    // ── Carrusel: «Todos» ──
+    consultaCarrusel(supabase).then((r) => datosODeError(r, 'carrusel-todos')),
+
+    // ── Colecciones activas (cápsulas editoriales) ──
+    supabase
+      .from('colecciones')
+      .select('id, nombre, slug, descripcion, imagen_url')
+      .eq('activa', true)
+      .order('orden')
+      .then((r) => datosODeError(r, 'colecciones')),
+  ])
 
   return (
     <HomeContent
-      categorias={categorias || []}
-      recientes={(recientes || []).map(conBarrio)}
-      elegidos={elegidos}
-      vendedoresMapa={vendedoresMapa || []}
-      destacados={destacados}
-      colecciones={colecciones || []}
+      categorias={categorias}
+      recientes={recientes.map(paraLaTarjeta)}
+      elegidos={elegidos.map(paraLaTarjeta)}
+      vendedoresMapa={vendedoresMapa}
+      todos={todos.map(paraLaTarjeta)}
+      porCategoria={porCategoria}
+      colecciones={colecciones}
     />
   )
 }

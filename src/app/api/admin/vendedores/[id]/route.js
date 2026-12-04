@@ -3,6 +3,7 @@ import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
 import { limpiarStorageTienda } from '@/lib/storageTienda';
 import { cancelarSuscripcionesVivas } from '@/lib/suscripcionesServidor';
 import { leerMailDeLaTienda } from '@/lib/mailTienda';
+import { rehacerHome } from '@/lib/rehacerHome';
 import {
   mailAprobado,
   mailNecesitaCambios,
@@ -160,6 +161,10 @@ export async function PUT(request, { params }) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  // Aprobar, despublicar, bloquear o desbloquear cambia qué tienda y qué
+  // productos se ven en la home (y su mapa).
+  rehacerHome('tienda moderada');
+
   // El motivo va a su propia tabla, que no es pública. Se registra después de
   // que el flag quedó guardado: si esto fallara, el vendedor ya está bloqueado
   // —que es lo importante— y el motivo se puede reponer a mano.
@@ -280,6 +285,8 @@ export async function DELETE(request, { params }) {
     const estado = data.motivo === 'no_existe' ? 404 : 409;
     return NextResponse.json({ error: MENSAJES_BORRAR[data.motivo] || 'No se pudo borrar la tienda.', motivo: data.motivo }, { status: estado });
   }
+
+  rehacerHome('tienda de prueba borrada');
 
   await limpiarStorageTienda(admin, { id: vendedorId, accion: 'borrada' });
 

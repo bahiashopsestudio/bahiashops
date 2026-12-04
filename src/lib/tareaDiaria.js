@@ -58,6 +58,7 @@ import {
 import { enviarMailPlan } from '@/lib/mailsPlan'
 import { mailDeLaTienda } from '@/lib/mailTienda'
 import { ESTADOS_A_LA_VISTA } from '@/lib/planes'
+import { rehacerHome } from '@/lib/rehacerHome'
 
 const DIA_MS = 24 * 60 * 60 * 1000
 
@@ -491,6 +492,9 @@ async function tareaSuscripciones({ admin, prueba, ahoraMs }) {
     const { data: cayeron, error: errorCaidas } = await admin.rpc('rpc_aplicar_caidas_vencidas')
     if (errorCaidas) fallar('las caídas', errorCaidas)
     r.caidas = Number(cayeron) || 0
+    // Una tienda que cayó al Básico pausa lo que pasa del tope: una sola vez
+    // al final, y solo si cayó alguna.
+    if (r.caidas > 0) rehacerHome('caídas de plan (tarea diaria)')
     const cancelacion = await cancelarCaidasPorFaltaDePago(admin)
     r.canceladas_por_caida = cancelacion.canceladas
     r.fallidas += cancelacion.fallidas

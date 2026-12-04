@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
+import { rehacerHome } from '@/lib/rehacerHome';
 
 function fotoPrincipal(media) {
   if (!media?.length) return null;
@@ -104,6 +105,7 @@ export async function PUT(request, { params }) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  rehacerHome('cápsula editada');
   return NextResponse.json({ coleccion: data });
 }
 
@@ -122,5 +124,6 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  rehacerHome('cápsula borrada');
   return NextResponse.json({ ok: true });
 }

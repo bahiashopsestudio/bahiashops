@@ -26,6 +26,7 @@ const raiz = new URL('../', import.meta.url)
 const loader = `
 const src = ${JSON.stringify(new URL('src/', raiz).href)}
 const falsos = {
+  'next/cache': 'export function revalidatePath(p) { (globalThis.__rehechas ||= []).push(p) }',
   'next/server': 'export const NextResponse = { json: (body, init) => ({ body, status: (init && init.status) || 200 }) }',
   '@supabase/supabase-js': 'export function createClient() { return globalThis.__f.admin }',
   '@/lib/mailsPedidos': 'export const avisarPago = (a) => globalThis.__f.avisarPago(a); export const avisarPagoTardio = (a) => globalThis.__f.avisarPagoTardio(a); export const avisarPagoSinResolver = (a) => globalThis.__f.avisarPagoSinResolver(a); export const avisarPagoDoble = (a) => globalThis.__f.avisarPagoDoble(a)',

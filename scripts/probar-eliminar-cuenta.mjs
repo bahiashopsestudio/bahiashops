@@ -17,6 +17,8 @@ const raiz = new URL('../', import.meta.url)
 const alias = `
 const src = ${JSON.stringify(new URL('src/', raiz).href)}
 export function resolve(esp, ctx, sig) {
+  // rehacerHome (src/lib/rehacerHome.js) usa next/cache, que fuera de Next no existe.
+  if (esp === 'next/cache') return { url: 'data:text/javascript,' + encodeURIComponent('export function revalidatePath(p) { (globalThis.__rehechas ||= []).push(p) }'), shortCircuit: true }
   if (esp.startsWith('@/')) { const r = src + esp.slice(2); return sig(r.endsWith('.js') ? r : r + '.js', ctx) }
   if (esp.startsWith('./') && !esp.endsWith('.js')) return sig(esp + '.js', ctx)
   return sig(esp, ctx)

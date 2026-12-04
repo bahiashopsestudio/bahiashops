@@ -23,6 +23,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
+import { rehacerHome } from '@/lib/rehacerHome';
 
 export async function POST(request) {
   const supabase = await createClient();
@@ -110,5 +111,6 @@ export async function POST(request) {
     return NextResponse.json({ error: 'No se pudo activar la categoría.' }, { status: 500 });
   }
 
+  rehacerHome('categoría abierta');
   return NextResponse.json({ ok: true, activada: true });
 }

@@ -28,6 +28,7 @@ const raiz = new URL('../', import.meta.url)
 const loader = `
 const src = ${JSON.stringify(new URL('src/', raiz).href)}
 const falsos = {
+  'next/cache': 'export function revalidatePath(p) { (globalThis.__rehechas ||= []).push(p) }',
   'next/server': 'const cookies = () => ({ borradas: [], puestas: [], delete(n) { this.borradas.push(n) }, set(n, v, o) { this.puestas.push({ nombre: n, valor: v, opciones: o }) } }); export const NextResponse = { json: (body, init) => ({ body, status: (init && init.status) || 200 }), redirect: (url) => ({ redirect: String(url), cookies: cookies() }) }',
   '@/lib/supabase/server': 'export async function createClient() { return globalThis.__f.sesion }',
   '@supabase/supabase-js': 'export function createClient() { return globalThis.__f.admin }',

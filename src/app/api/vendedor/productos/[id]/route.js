@@ -36,6 +36,7 @@ import { guardarProducto } from '@/lib/guardarProducto'
 import { planDeLaTienda } from '@/lib/planDeLaTienda'
 import { cuerpoDeTope } from '@/lib/planes'
 import { rutaEnBucket } from '@/lib/storageTienda'
+import { rehacerHome } from '@/lib/rehacerHome'
 
 const NO_ENCONTRADO = 'No encontramos ese producto.'
 const NO_SE_PUDO = 'No pudimos guardar el cambio. Probá de nuevo en un momento.'
@@ -128,6 +129,8 @@ export async function PUT(request, { params }) {
   const r = await guardarProducto(admin, { vendedorId: vendedor.id, productoId: id, validado, avisos: moderacion.avisos })
   if (!r.ok) return NextResponse.json(r.motivo ? cuerpoDeTope(r) : { error: r.error }, { status: r.status })
 
+  rehacerHome('edición de producto')
+
   await borrarFotosQueSeSacaron(admin, {
     vendedorId: vendedor.id,
     productoId: id,
@@ -162,7 +165,10 @@ export async function PATCH(request, { params }) {
     console.error('[productos/estado]', id, error?.code, error?.message || 'sin datos')
     return NextResponse.json({ error: NO_SE_PUDO }, { status: 500 })
   }
-  if (data.ok) return NextResponse.json({ ok: true, estado: data.estado })
+  if (data.ok) {
+    rehacerHome('estado de producto')
+    return NextResponse.json({ ok: true, estado: data.estado })
+  }
 
   if (data.motivo === 'no_existe') return NextResponse.json({ error: NO_ENCONTRADO }, { status: 404 })
   if (data.motivo === 'tope_superado') return NextResponse.json(cuerpoDeTope({ ...data, accion: 'activar' }), { status: 409 })
@@ -191,6 +197,8 @@ export async function DELETE(_request, { params }) {
     return NextResponse.json({ error: 'Hubo un error al eliminar. Intentá de nuevo.' }, { status: 500 })
   }
   if (!data.ok) return NextResponse.json({ error: NO_ENCONTRADO }, { status: 404 })
+
+  rehacerHome('producto eliminado')
 
   // Los archivos: los de la carpeta de la tienda, menos los que usa algún
   // pedido. El producto ya está eliminado.

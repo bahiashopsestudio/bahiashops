@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient, verificarAdmin } from '@/lib/supabase/admin';
+import { rehacerHome } from '@/lib/rehacerHome';
 
 export async function GET() {
   const admin_user = await verificarAdmin();
@@ -67,6 +68,8 @@ export async function POST(request) {
     console.error('[admin-colecciones/crear]', error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  rehacerHome('cápsula creada');
 
   return NextResponse.json({ coleccion: data });
 }

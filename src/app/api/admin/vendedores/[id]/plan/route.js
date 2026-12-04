@@ -35,6 +35,7 @@ import { ESTADOS_A_LA_VISTA, sePausarianAlBajar, validarEspecial } from '@/lib/p
 import { cambiarMontoMp } from '@/lib/mercadopago/suscripciones'
 import { suscripcionViva } from '@/lib/suscripcionesServidor'
 import { registrarAccionAdmin } from '@/lib/registroAdmin'
+import { rehacerHomeSiCambioElPlan } from '@/lib/rehacerHome'
 
 const NO_SE_PUDO = 'No pudimos guardar el plan. Probá de nuevo.'
 
@@ -161,6 +162,7 @@ export async function PUT(request, { params }) {
   // solo los que se pausaron con un tope menor que el nuevo.
   const { data: ajuste, error: errorAjuste } = await admin.rpc('rpc_ajustar_productos_al_plan', { p_vendedor_id: vendedorId })
   if (errorAjuste) console.error('[admin-plan/guardar/ajustar]', vendedorId, errorAjuste.message)
+  else rehacerHomeSiCambioElPlan(ajuste, 'plan asignado')
   return NextResponse.json({ ok: true, restaurados: Number(ajuste?.restaurados) || 0 })
 }
 
@@ -216,7 +218,10 @@ export async function DELETE(_request, { params }) {
       p_vendedor_id: vendedorId, p_motivo: 'condiciones_quitadas', p_tope_antes: topeAntes,
     })
     if (errorAjuste) console.error('[admin-plan/quitar/ajustar]', vendedorId, errorAjuste.message)
-    else pausados = Number(ajuste?.pausados) || 0
+    else {
+      pausados = Number(ajuste?.pausados) || 0
+      rehacerHomeSiCambioElPlan(ajuste, 'plan quitado')
+    }
   }
   return NextResponse.json({ ok: true, pausados })
 }

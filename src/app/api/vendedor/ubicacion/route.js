@@ -27,6 +27,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getServiceRoleClient } from '@/lib/supabase/admin';
 import { redondearPunto } from '@/lib/zonaVendedor';
+import { rehacerHome } from '@/lib/rehacerHome';
 
 // El partido de Bahía Blanca, con margen. Solo descarta puntos absurdos; el
 // control fino es que el barrio sea de la localidad elegida.
@@ -197,6 +198,11 @@ export async function POST(request) {
     console.error('Ubicación: no se pudo guardar', vendedor.id, errorGuardar.message);
     return rechazo(500, 'No pudimos guardar tu ubicación.');
   }
+
+  // El mapa de la home: con «solo zona» lo público pasa a ser el centro
+  // redondeado (arriba), y la foto guardada no puede seguir mostrando el punto
+  // exacto.
+  rehacerHome('ubicación de tienda');
 
   return NextResponse.json({
     ok: true,
