@@ -1,10 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { soloProductosPublicados } from '@/lib/vendedoresPublicos'
 import { useCarrito } from '@/context/CarritoContext'
 import Navbar from '@/components/Navbar'
 import MenuTakeover from '@/components/MenuTakeover'
@@ -22,24 +20,25 @@ const MENU_CATEGORIAS = [
   'deporte', 'vintage',
 ]
 
-export default function PaginaProducto() {
-  const supabase = createClient()
+// La ficha llega armada del servidor (page.jsx, velocidad tanda 3): todo por
+// props, sin pedidos a la base desde acá ni cartel de "Cargando".
+//
+//   producto    las columnas de la ficha (nunca '*')
+//   fotos       [{ url }] por orden
+//   variantes   [{ propiedad_1_valor }] por orden de carga
+//   vendedor    { nombre_negocio, slug, puntaje }
+//   categoria   { nombre, slug } o null
+//   categorias  las activas, para el menú
+//   esPropio    lo mira la dueña de la tienda (lo decide el servidor)
+//
+// En el navegador queda solo lo que depende de quien mira: el favorito (que se
+// carga solo), el carrito y si hay sesión para "Denunciar".
+export default function PaginaProducto({ producto, fotos, variantes, vendedor, categoria, categorias, esPropio }) {
   const { agregar } = useCarrito()
-  const params = useParams()
-  const productoId = params.id
 
-  const [producto, setProducto] = useState(null)
-  const [fotos, setFotos] = useState([])
-  const [variantes, setVariantes] = useState([])
-  const [vendedor, setVendedor] = useState(null)
-  const [categoria, setCategoria] = useState(null)
-  const [categorias, setCategorias] = useState([])
   const [fotoActiva, setFotoActiva] = useState(0)
   const [varianteElegida, setVarianteElegida] = useState('')
-  const [cargando, setCargando] = useState(true)
-  const [noEncontrado, setNoEncontrado] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [usuarioId, setUsuarioId] = useState(null)
   const [denunciando, setDenunciando] = useState(false)
 
   useEffect(() => {
@@ -51,80 +50,34 @@ export default function PaginaProducto() {
     return () => { document.body.style.overflow = '' }
   }, [menuOpen])
 
+  // Solo un producto publicado se denuncia, y nunca el propio. La dueña o un
+  // admin pueden estar viendo uno que no está publicado (RLS se los deja ver).
+  const puedeDenunciar = producto.estado === 'activo' && !esPropio
+
+  // ¿Hay sesión? Solo para la interfaz de "Denunciar": getSession lee la
+  // sesión guardada en el navegador, sin ir a la red. La que decide es la API
+  // (/api/denuncias verifica con getUser y sin sesión responde 401).
+  const sesion = useRef(null)
+
   useEffect(() => {
-    async function cargar() {
-      const { data: cats } = await supabase
-        .from('categorias')
-        .select('id, nombre, slug')
-        .eq('activa', true)
-        .order('orden')
-      if (cats) setCategorias(cats)
+    let vigente = true
+    sesion.current = createClient().auth.getSession()
+      .then(({ data }) => data?.session?.user?.id || null)
+      .catch(() => null)
 
-      // El !inner sobre el vendedor hace que la ficha de un producto de una
-      // tienda bloqueada o despublicada no traiga fila: se ve el mismo
-      // "no encontrado" que un id inexistente.
-      const { data: prod, error } = await soloProductosPublicados(
-        supabase
-          .from('productos')
-          .select('*, vendedores!inner(estado_validacion, bloqueado)')
-          .eq('id', productoId),
-        'vendedores'
-      ).maybeSingle()
-
-      if (error || !prod) {
-        setNoEncontrado(true)
-        setCargando(false)
-        return
-      }
-      setProducto(prod)
-
-      const { data: media } = await supabase
-        .from('producto_media')
-        .select('url, orden, es_principal')
-        .eq('producto_id', productoId)
-        .order('orden')
-      if (media) setFotos(media)
-
-      const { data: vars } = await supabase
-        .from('producto_variantes')
-        .select('propiedad_1_valor')
-        .eq('producto_id', productoId)
-      if (vars) setVariantes(vars)
-
-      // puntaje: migración 037 (lectura pública).
-      const { data: vend, error: errorVend } = await supabase
-        .from('vendedores')
-        .select('nombre_negocio, slug, usuario_id, puntaje:puntajes_tiendas(cantidad, promedio)')
-        .eq('id', prod.vendedor_id)
-        .single()
-      if (errorVend) console.error('[producto/vendedor]', errorVend.message)
-      if (vend) setVendedor(vend)
-
-      const { data: cat } = await supabase
-        .from('categorias')
-        .select('nombre, slug')
-        .eq('id', prod.categoria_id)
-        .single()
-      if (cat) setCategoria(cat)
-
-      const { data: { user } } = await supabase.auth.getUser()
-      setUsuarioId(user?.id || null)
-
-      // Volvió de Entrar para denunciar: se abre el cuadro (si puede) y se
-      // limpia la URL.
-      try {
-        const url = new URL(window.location.href)
-        if (url.searchParams.get('denunciar') === '1') {
-          url.searchParams.delete('denunciar')
-          window.history.replaceState(null, '', url)
-          if (user && prod.estado === 'activo' && vend?.usuario_id !== user.id) setDenunciando(true)
-        }
-      } catch { /* sin URL: no pasa nada */ }
-
-      setCargando(false)
-    }
-    cargar()
-  }, [productoId])
+    // Volvió de Entrar para denunciar: se abre el cuadro (si puede) y se
+    // limpia la URL.
+    try {
+      const url = new URL(window.location.href)
+      if (url.searchParams.get('denunciar') !== '1') return
+      url.searchParams.delete('denunciar')
+      window.history.replaceState(null, '', url)
+      sesion.current.then((usuarioId) => {
+        if (vigente && usuarioId && puedeDenunciar) setDenunciando(true)
+      })
+    } catch { /* sin URL: no pasa nada */ }
+    return () => { vigente = false }
+  }, [puedeDenunciar])
 
   function formatearPrecio(valor) {
     if (!valor) return ''
@@ -135,40 +88,11 @@ export default function PaginaProducto() {
     .map(slug => categorias.find(c => c.slug === slug))
     .filter(Boolean)
 
-  if (cargando) {
-    return (
-      <>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap" />
-        <div className="min-h-screen bg-white flex items-center justify-center" style={{ fontFamily: "'Inter', sans-serif" }}>
-          <span className="text-[#0a0a0a]/30 text-sm font-light">Cargando producto...</span>
-        </div>
-      </>
-    )
-  }
-
-  if (noEncontrado) {
-    return (
-      <>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap" />
-        <div className="min-h-screen bg-white" style={{ fontFamily: "'Inter', sans-serif" }}>
-          <Navbar onToggleMenu={() => setMenuOpen(!menuOpen)} variant="solid" />
-          {menuOpen && <MenuTakeover categorias={menuCats} onClose={() => setMenuOpen(false)} />}
-          <div className="pt-20 px-4 text-center">
-            <VolverAtras href="/" texto="Volver al inicio" />
-            <p className="text-[#0a0a0a]/40 font-light mt-4">No encontramos este producto.</p>
-          </div>
-        </div>
-      </>
-    )
-  }
-
   const hayOferta = producto.precio_anterior && Number(producto.precio_anterior) > Number(producto.precio)
 
-  // Solo un producto publicado se denuncia, y nunca el propio. La dueña o un
-  // admin pueden estar viendo uno que no está publicado (RLS se los deja ver).
-  const puedeDenunciar = producto.estado === 'activo' && !(usuarioId && vendedor?.usuario_id === usuarioId)
-
-  function abrirDenuncia() {
+  // Si se toca antes de que se lea la sesión (milisegundos), se espera.
+  async function abrirDenuncia() {
+    const usuarioId = await (sesion.current || Promise.resolve(null))
     if (!usuarioId) {
       window.location.href = `/entrar?next=${encodeURIComponent(`/producto/${producto.id}?denunciar=1`)}`
       return
